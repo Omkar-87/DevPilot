@@ -1,0 +1,24 @@
+package com.DevPilot.Security;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.crypto.encrypt.Encryptors;
+import org.springframework.security.crypto.encrypt.TextEncryptor;
+
+@Configuration
+public class CryptoConfig {
+    @Value("${app.crypto.token-encryptor-password}")
+    private String password;
+    @Value("$(app.cryto.token-encryptor-salt)")
+    private String salt;
+
+    @Bean
+    public TextEncryptor tokenEncryptor()
+    {
+        TextEncryptor encryptor =
+                Encryptors.text(password, salt);
+        return  encryptor;
+    }
+
+}

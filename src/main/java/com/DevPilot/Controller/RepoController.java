@@ -1,0 +1,58 @@
+package com.DevPilot.Controller;
+
+import com.DevPilot.DTO.IndexStatusReponse;
+import com.DevPilot.DTO.RepositoryResponse;
+import com.DevPilot.Entity.Repository;
+import com.DevPilot.IndexStatus;
+import com.DevPilot.Repository.RepoRepository;
+import com.DevPilot.Security.CurrentUser;
+import com.DevPilot.Service.RepoService;
+import kotlin.reflect.jvm.internal.impl.descriptors.Visibilities;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
+
+import static kotlin.reflect.jvm.internal.impl.builtins.StandardNames.FqNames.map;
+
+@RestController
+@RequestMapping("/api/repos")
+@RequiredArgsConstructor
+public class RepoController {
+    private CurrentUser currentUser;
+    private RepoService repoService;
+
+    @GetMapping
+    public ResponseEntity<List<RepositoryResponse>> getAllRepos()
+    {
+        UUID userId=currentUser.get().getId();
+        List<RepositoryResponse> allRepos=repoService.fetchRepos(userId);
+        return ResponseEntity.ok(allRepos);
+    }
+    @PostMapping("/syncRepo")
+    public ResponseEntity<List<RepositoryResponse>> syncRepos()
+    {
+        UUID userId=currentUser.get().getId();
+        List<RepositoryResponse> syncRepos=repoService.syncRepo(userId);
+        return ResponseEntity.ok(syncRepos);
+    }
+    @GetMapping("/{id}/repo")
+    public ResponseEntity<RepositoryResponse>get(@PathVariable UUID id)
+    {
+        UUID userId=currentUser.get().getId();
+        Repository repo=repoService.requireOwned(id,userId);
+        return ResponseEntity.ok(repoService.toResponse(repo));
+    }
+    @GetMapping("/{id}/status")
+    public ResponseEntity<IndexStatusReponse>Status(@PathVariable UUID id)
+    {
+       UUID userId=currentUser.get().getId();
+       IndexStatusReponse index=repoService.findStatus(userId,id);
+       return ResponseEntity.ok(index);
+    }
+
+
+}
