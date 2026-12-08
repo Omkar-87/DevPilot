@@ -74,4 +74,17 @@ public class GitHubApiClient {
                 .retrieve()
                 .body(MAP);
     }
+    public String getBranchHeadSha(String accessToken, String owner, String repo, String branch)
+    {
+        Map<String,Object>response= client(accessToken).get().uri("/repos/{owner}/{repo}/git/trees/{branch}?recursive=1", owner, repo, branch).retrieve().body(MAP);
+        Map<String,Object>commit= (Map<String, Object>) response.get("commit");
+        return (String) commit.get("sha");
+
+    }
+    public Map<String, Object> compareCommits(String accessToken, String owner, String repo, String baseSha, String headSha) {
+        return client(accessToken).get()
+                .uri("/repos/{owner}/{repo}/compare/{base}...{head}", owner, repo, baseSha, headSha)
+                .retrieve()
+                .body(MAP);
+    }
 }
