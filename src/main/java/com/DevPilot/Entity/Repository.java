@@ -84,6 +84,9 @@ public class Repository {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "last_indexed_commit_sha")
+    private String lastIndexedCommitSha;
+
     @PrePersist
     protected void onCreate() {
         Instant now = Instant.now();

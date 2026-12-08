@@ -14,4 +14,5 @@ public interface RepoRepository extends JpaRepository<Repository, UUID> {
     Optional<Repository> findByIdAndUserId(UUID id,UUID userId);
     Optional<Repository> findByUserIdAndGhRepoId(UUID userId, Long ghRepoId);
 
+    List<Repository> findByFullName(String fullName);
 }

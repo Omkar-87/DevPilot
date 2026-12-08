@@ -6,6 +6,7 @@ import com.DevPilot.Entity.Repository;
 import com.DevPilot.IndexStatus;
 import com.DevPilot.Repository.RepoRepository;
 import com.DevPilot.Security.CurrentUser;
+import com.DevPilot.Service.IndexingService;
 import com.DevPilot.Service.RepoService;
 import kotlin.reflect.jvm.internal.impl.descriptors.Visibilities;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +25,7 @@ import static kotlin.reflect.jvm.internal.impl.builtins.StandardNames.FqNames.ma
 public class RepoController {
     private CurrentUser currentUser;
     private RepoService repoService;
-
+    private IndexingService indexingService;
     @GetMapping
     public ResponseEntity<List<RepositoryResponse>> getAllRepos()
     {
@@ -53,6 +54,14 @@ public class RepoController {
        IndexStatusReponse index=repoService.findStatus(userId,id);
        return ResponseEntity.ok(index);
     }
-
-
+    @PostMapping("/{id}/index")
+    public ResponseEntity<RepositoryResponse> index(@PathVariable UUID id) {
+        UUID userId = currentUser.get().getId();
+        Repository repo = indexingService.startIndexing(id, userId);
+        indexingService.doIndex(id, userId);
+        return ResponseEntity.accepted().body(repoService.toResponse(repo));
+    }
 }
+
+
+
