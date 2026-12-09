@@ -3,15 +3,14 @@ package com.DevPilot.Controller;
 import com.DevPilot.DTO.IndexStatusReponse;
 import com.DevPilot.DTO.RepositoryResponse;
 import com.DevPilot.Entity.Repository;
-import com.DevPilot.IndexStatus;
-import com.DevPilot.Repository.RepoRepository;
+
 import com.DevPilot.Security.CurrentUser;
 import com.DevPilot.Service.IndexingService;
 import com.DevPilot.Service.RepoService;
-import kotlin.reflect.jvm.internal.impl.descriptors.Visibilities;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Service;
+
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
