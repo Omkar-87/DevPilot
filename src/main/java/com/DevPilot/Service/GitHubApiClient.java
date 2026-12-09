@@ -62,8 +62,20 @@ public class GitHubApiClient {
     }
 
     public Map<String, Object> getRepoTree(String accessToken, String owner, String repo, String ref) {
+        Map<String, Object> commit = client(accessToken).get()
+                .uri("/repos/{owner}/{repo}/git/commits/{sha}", owner, repo, ref)
+                .retrieve()
+                .body(MAP);
+        if (commit == null || !(commit.get("tree") instanceof Map<?, ?> tree)) {
+            throw new IllegalStateException("GitHub commit response is missing its tree.");
+        }
+        Object treeSha = tree.get("sha");
+        if (!(treeSha instanceof String sha) || sha.isBlank()) {
+            throw new IllegalStateException("GitHub commit response is missing its tree SHA.");
+        }
+
         return client(accessToken).get()
-                .uri("/repos/{owner}/{repo}/git/trees/{ref}?recursive=1", owner, repo, ref)
+                .uri("/repos/{owner}/{repo}/git/trees/{sha}?recursive=1", owner, repo, sha)
                 .retrieve()
                 .body(MAP);
     }
