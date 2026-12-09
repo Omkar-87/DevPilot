@@ -1,11 +1,32 @@
 import { Fragment } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import AccountLink from '../../components/AccountLink';
 import { sx } from '../../lib/sx';
+import { useAuth } from '../../auth/AuthContext';
+import { getErrorMessage } from '../../services/api';
 import './Settings.css';
 import { useSettings } from './useSettings';
 
 export default function Settings() {
-  const v: any = useSettings();
+  const v = useSettings();
+  const { user, signOut } = useAuth();
+  const navigate = useNavigate();
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const onLogout = async () => {
+    setLoggingOut(true);
+    setLogoutError(null);
+    try {
+      await signOut();
+      navigate('/login', { replace: true });
+    } catch (reason) {
+      setLogoutError(getErrorMessage(reason, 'Could not end your session.'));
+    } finally {
+      setLoggingOut(false);
+    }
+  };
+  const displayName = user?.displayName || user?.gitHubusername || 'GitHub user';
   return (
     <div className="pg-settings">
       <div className="u1">
@@ -31,7 +52,7 @@ export default function Settings() {
               <Link to="/repositories" className="nl u7">Repositories</Link>
               <Link to="/settings" className="nl u8">Settings</Link>
             </div>
-            <Link to="/settings" className="u9" aria-label="Account settings">AD</Link>
+            <AccountLink className="u9" />
           </nav>
           <main className="u10">
             <header className="u11">
@@ -39,17 +60,18 @@ export default function Settings() {
                 <h1 className="u12">Settings</h1>
                 <p className="u13">Your account and application preferences</p>
               </div>
-              <span className="u14">Sample data</span>
             </header>
             <div className="u15">
               <div className="u16">
                 <section className="u17">
                   <h2 className="u18">GitHub profile</h2>
                   <div className="u19">
-                    <span className="u20">AD</span>
+                    {user?.avatarUrl
+                      ? <img className="u20" src={user.avatarUrl} alt="" referrerPolicy="no-referrer" />
+                      : <span className="u20">{displayName.slice(0, 2).toUpperCase()}</span>}
                     <div>
-                      <div className="u21">Alex Dev</div>
-                      <div className="u22">@alex-dev</div>
+                      <div className="u21">{displayName}</div>
+                      <div className="u22">@{user?.gitHubusername || '—'}</div>
                       <div className="u23">Profile image and name come from GitHub</div>
                     </div>
                   </div>
@@ -74,7 +96,7 @@ export default function Settings() {
                     </span>
                     <div className="u27">
                       <div className="u28">GitHub</div>
-                      <div className="u29">alex-dev</div>
+                      <div className="u29">{user?.gitHubusername || '—'}</div>
                     </div>
                     <span className="u30"><span className="u31">
                         <span className="u32"></span>
@@ -120,10 +142,6 @@ export default function Settings() {
                     <div className="u39">
                       <span className="u40">Status</span>
                       <span className="u41"><i className="u42" />Active</span>
-                    </div>
-                    <div className="u39">
-                      <span className="u40">Signed in</span>
-                      <span className="u43">Dec 9, 2026 · 13:05</span>
                     </div>
                     <div className="u39">
                       <span className="u40">Device</span>
@@ -183,7 +201,7 @@ export default function Settings() {
                 <div className="u50">Log out</div>
                 <div className="u51">End your session on this device.</div>
               </div>
-              <Link to="/login" className="danger u52"><svg
+              <button type="button" className="danger u52" onClick={() => { void onLogout(); }} disabled={loggingOut}><svg
                   width="17"
                   height="17"
                   viewBox="0 0 24 24"
@@ -195,8 +213,9 @@ export default function Settings() {
                   aria-hidden="true"
                 >
                   <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
-                </svg>Log out</Link>
+                </svg>{loggingOut ? 'Logging out…' : 'Log out'}</button>
             </section>
+            {logoutError && <div className="card" role="alert" style={{ marginTop: 14, padding: 14 }}>{logoutError}</div>}
           </main>
         </div>
       </div>

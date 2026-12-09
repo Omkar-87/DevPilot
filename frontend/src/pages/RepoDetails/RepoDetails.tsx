@@ -1,11 +1,18 @@
 import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
+import AccountLink from '../../components/AccountLink';
 import { sx } from '../../lib/sx';
 import './RepoDetails.css';
 import { useRepoDetails } from './useRepoDetails';
 
 export default function RepoDetails() {
-  const v: any = useRepoDetails();
+  const v = useRepoDetails();
+  if (v.loading) {
+    return <div className="pg-repodetails"><div className="u1"><main className="u10" role="status">Loading repository…</main></div></div>;
+  }
+  if (!v.repo) {
+    return <div className="pg-repodetails"><div className="u1"><main className="u10"><div className="card" role="alert">{v.error || 'Repository not found.'}</div><Link to="/repositories" className="ghost">Back to repositories</Link></main></div></div>;
+  }
   return (
     <div className="pg-repodetails">
       <div className="u1">
@@ -31,7 +38,7 @@ export default function RepoDetails() {
               <Link to="/repositories" className="nl u8">Repositories</Link>
               <Link to="/settings" className="nl u7">Settings</Link>
             </div>
-            <Link to="/settings" className="u9" aria-label="Account settings">AD</Link>
+            <AccountLink className="u9" />
           </nav>
           <main className="u10">
             <div className="u11">
@@ -42,20 +49,8 @@ export default function RepoDetails() {
                 <span>/</span>
                 <span className="u14">{v.repo.name}</span>
               </div>
-              <div className="u15">
-                <span className="u16">Preview state</span>
-                {v.phaseOpts.map((o: any, i: number) => (
-                  <Fragment key={i}>
-                      <button
-                        type="button"
-                        onClick={o.pick}
-                        aria-pressed={o.pressed}
-                        style={sx(`padding:7px 14px; border-radius:10px; border:1px solid ${o.bd}; background:${o.bg}; color:${o.fg}; font:500 13px Roboto,sans-serif; cursor:pointer`)}
-                      >{o.label}</button>
-                  </Fragment>
-                ))}
-              </div>
             </div>
+            {v.error && <div className="card" role="alert" style={{ marginBottom: 16, padding: 14 }}>{v.error}</div>}
             <section className="u17">
               <div className="u18">
                 <span className="u19">{v.repo.name[0].toUpperCase()}</span>
@@ -163,7 +158,7 @@ export default function RepoDetails() {
                           <path d="M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4" />
                         </svg>Chat needs an index</span>
                 )}
-                <a className="ghost u34" href="https://github.com">Open on GitHub <svg
+                <a className="ghost u34" href={v.repo.htmlUrl} target="_blank" rel="noreferrer">Open on GitHub <svg
                     width="15"
                     height="15"
                     viewBox="0 0 24 24"
@@ -181,11 +176,11 @@ export default function RepoDetails() {
             <section className="u35">
               <div className="u36">
                 <div className="u37">Total files</div>
-                <div className="u38">640</div>
+                <div className="u38">{v.totalFiles.toLocaleString('en-US')}</div>
               </div>
               <div className="u36">
                 <div className="u37">Processed files</div>
-                <div className="u38">{v.processed}<span className="u39"> / 640</span></div>
+                <div className="u38">{v.processed.toLocaleString('en-US')}<span className="u39"> / {v.totalFiles.toLocaleString('en-US')}</span></div>
               </div>
               <div className="u36">
                 <div className="u37">Generated chunks</div>
@@ -263,7 +258,7 @@ export default function RepoDetails() {
                           <path d="M12 3 2 20h20L12 3zM12 10v4M12 17.5v.01" />
                         </svg>Indexing failed</div>
                       <div className="u50">
-                        {`EmbeddingError: rate limit exceeded (HTTP 429)\nstep: Generate embeddings\nfiles processed: ${v.processed} / 640`}
+                        {v.repo.errorMessage || 'Indexing failed. Retry indexing to try again.'}
                       </div>
                     </div>
                     <button type="button" className="btn u51" onClick={v.onIndex}>Retry indexing</button>

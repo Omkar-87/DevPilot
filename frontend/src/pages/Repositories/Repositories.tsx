@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
+import AccountLink from '../../components/AccountLink';
 import { sx } from '../../lib/sx';
 import './Repositories.css';
 import { useRepositories } from './useRepositories';
@@ -30,7 +31,7 @@ export default function Repositories() {
             <Link to="/repositories" className="nl u7">Repositories</Link>
             <Link to="/settings" className="nl u6">Settings</Link>
           </div>
-          <Link to="/settings" className="u8" aria-label="Account settings">AD</Link>
+          <AccountLink className="u8" />
         </nav>
         <main className="u9">
           <header className="u10">
@@ -38,7 +39,7 @@ export default function Repositories() {
               <h1 className="u11">Repositories</h1>
               <p className="u12">{v.total} connected · {v.readyCount} ready</p>
             </div>
-            <span className="u13">Sample data</span>
+            <span className="u13">GitHub repositories</span>
           </header>
           <section className="u14">
             <label className="u15">
@@ -59,7 +60,7 @@ export default function Repositories() {
               </svg>
               <input className="u18" type="text" value={v.q} onChange={v.onQuery} placeholder="Search repositories..." />
             </label>
-            <button type="button" className="ghost u19" onClick={v.onSync}><svg
+            <button type="button" className="ghost u19" onClick={v.onSync} disabled={v.syncing}><svg
                 width="15"
                 height="15"
                 viewBox="0 0 24 24"
@@ -74,6 +75,8 @@ export default function Repositories() {
                 <path d="M20 11a8 8 0 0 0-14.5-3.5L4 9M4 4v5h5M4 13a8 8 0 0 0 14.5 3.5L20 15M20 20v-5h-5" />
               </svg>{v.syncLabel}</button>
           </section>
+          {v.loading && <div className="card" role="status" style={{ padding: 20, marginBottom: 16 }}>Loading repositories…</div>}
+          {v.error && <div className="card" role="alert" style={{ padding: 20, marginBottom: 16 }}>{v.error}</div>}
           <section className="u20">
             <div className="u21">
               <span className="u22">Visibility</span>
@@ -208,7 +211,7 @@ export default function Repositories() {
                       </div>
                     </div>
                     <div className="u42">
-                      <a className="nl u43" href="https://github.com" aria-label={`Open ${r.name} on GitHub`}><svg
+                      <a className="nl u43" href={r.href} target="_blank" rel="noreferrer" aria-label={`Open ${r.owner}/${r.name} on GitHub`}><svg
                           width="14"
                           height="14"
                           viewBox="0 0 24 24"
@@ -291,7 +294,7 @@ export default function Repositories() {
               </Fragment>
             ))}
           </section>
-          {v.empty && (
+          {v.empty && !v.loading && !v.error && (
             <div className="u50">
                   <span className="u51">
                     <svg
@@ -308,8 +311,10 @@ export default function Repositories() {
                       <path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3" />
                     </svg>
                   </span>
-                  <div className="u52">No repositories match</div>
-                  <button type="button" className="ghost u53" onClick={v.onClear}>Clear filters</button>
+                  <div className="u52">{v.noRepositories ? 'No repositories synced' : 'No repositories match'}</div>
+                  {v.noRepositories
+                    ? <button type="button" className="ghost u53" onClick={v.onSync} disabled={v.syncing}>{v.syncing ? 'Syncing…' : 'Sync GitHub repositories'}</button>
+                    : <button type="button" className="ghost u53" onClick={v.onClear}>Clear filters</button>}
                 </div>
           )}
           <p className="u54">Showing {v.shown} of {v.total} repositories</p>

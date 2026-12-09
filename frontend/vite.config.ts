@@ -5,7 +5,9 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
-    // Point this at the Spring Boot backend once the UI is wired to real data.
-    proxy: { '/api': 'http://localhost:8080' },
+    proxy: {
+      '/api': { target: 'http://localhost:8080', changeOrigin: true },
+      '/oauth2': { target: 'http://localhost:8080', changeOrigin: true },
+    },
   },
 });

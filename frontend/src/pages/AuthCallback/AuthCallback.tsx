@@ -128,8 +128,8 @@ export default function AuthCallback() {
                   </svg></Link>
           )}
           <div className="u29">
-            <Link to="/login" className="nl u30">Cancel</Link>
-            <button type="button" className="lnk u31" onClick={v.restart}>Replay preview</button>
+            <Link to="/login" className="nl u30">Back to sign in</Link>
+            {v.failed && <button type="button" className="lnk u31" onClick={v.retry}>Check session again</button>}
           </div>
         </main>
       </div>

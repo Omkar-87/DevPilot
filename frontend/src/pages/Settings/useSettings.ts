@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export type Theme = 'Dark' | 'Light' | 'System';
 
@@ -8,29 +8,55 @@ const ICONS: Record<Theme, string> = {
   System: 'M3 5h18v11H3zM8 21h8M12 16v5',
 };
 
-export function useSettings() {
-  const [theme, setTheme] = useState<Theme>('Dark');
-  const [lines, setLines] = useState(true);
+function storedTheme(): Theme {
+  try {
+    const value = localStorage.getItem('devpilot.theme');
+    return value === 'Light' || value === 'System' || value === 'Dark' ? value : 'Dark';
+  } catch {
+    return 'Dark';
+  }
+}
 
-  const themes = (['Dark', 'Light', 'System'] as Theme[]).map((t) => {
-    const on = t === theme;
+function storedLineNumbers(): boolean {
+  try {
+    return localStorage.getItem('devpilot.showLineNumbers') !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+export function useSettings() {
+  const [theme, setTheme] = useState<Theme>(storedTheme);
+  const [lines, setLines] = useState(storedLineNumbers);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('devpilot.theme', theme);
+      localStorage.setItem('devpilot.showLineNumbers', String(lines));
+    } catch {
+      // Preferences remain available for the current page when storage is blocked.
+    }
+  }, [theme, lines]);
+
+  const themes = (['Dark', 'Light', 'System'] as Theme[]).map((value) => {
+    const on = value === theme;
     return {
-      label: t,
-      icon: ICONS[t],
+      label: value,
+      icon: ICONS[value],
       pressed: on ? 'true' : 'false',
       bg: on ? 'rgba(20,184,200,.18)' : 'rgba(255,255,255,.03)',
       fg: on ? '#5eead4' : '#b6cad3',
       bd: on ? 'rgba(94,234,212,.5)' : 'rgba(255,255,255,.12)',
-      pick: () => setTheme(t),
+      pick: () => setTheme(value),
     };
   });
 
   return {
     themes,
-    linesOn: lines ? 'true' : 'false',
+    linesOn: lines,
     swBg: lines ? '#14b8c8' : 'rgba(255,255,255,.12)',
     swBd: lines ? '#14b8c8' : 'rgba(255,255,255,.2)',
     swLeft: lines ? '22px' : '2px',
-    toggleLines: () => setLines((l) => !l),
+    toggleLines: () => setLines((value) => !value),
   };
 }
