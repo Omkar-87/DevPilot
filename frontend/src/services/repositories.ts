@@ -19,6 +19,8 @@ export interface RepositoryResponse {
   filesTotal: number | null;
   filesProcessed: number | null;
   errorMessage: string | null;
+  indexingFilesTotal: number | null;
+  indexingFilesProcessed: number | null;
 }
 
 export interface RepositoryStatusResponse {
@@ -29,14 +31,18 @@ export interface RepositoryStatusResponse {
   chunkCount: number | null;
   indexedAt: string | null;
   errorMessage: string | null;
+  indexingFilesTotal: number | null;
+  indexingFilesProcessed: number | null;
 }
 
 export type RepositoryUiStatus = 'ready' | 'indexing' | 'new' | 'failed';
 
-export interface RepositoryView extends Omit<RepositoryResponse, 'chunkCount' | 'filesTotal' | 'filesProcessed'> {
+export interface RepositoryView extends Omit<RepositoryResponse, 'chunkCount' | 'filesTotal' | 'filesProcessed' | 'indexingFilesTotal' | 'indexingFilesProcessed'> {
   chunkCount: number;
   filesTotal: number;
   filesProcessed: number;
+  indexingFilesTotal: number;
+  indexingFilesProcessed: number;
   desc: string;
   lang: string;
   color: string;
@@ -62,24 +68,31 @@ export function toRepositoryView(repo: RepositoryResponse): RepositoryView {
   const filesTotal = repo.filesTotal ?? 0;
   const filesProcessed = repo.filesProcessed ?? 0;
   const chunkCount = repo.chunkCount ?? 0;
-  const progress = filesTotal > 0
-    ? Math.min(100, Math.round((filesProcessed / filesTotal) * 100))
-    : repo.indexStatus === 'READY' ? 100 : 0;
+  const indexingFilesTotal = repo.indexingFilesTotal ?? 0;
+  const indexingFilesProcessed = repo.indexingFilesProcessed ?? 0;
+  const status = repo.indexStatus === 'READY' ? 'ready'
+    : repo.indexStatus === 'INDEXING' ? 'indexing'
+    : repo.indexStatus === 'FAILED' ? 'failed'
+    : 'new';
+  const progressTotal = status === 'indexing' ? indexingFilesTotal : filesTotal;
+  const progressProcessed = status === 'indexing' ? indexingFilesProcessed : filesProcessed;
+  const progress = progressTotal > 0
+    ? Math.min(100, Math.round((progressProcessed / progressTotal) * 100))
+    : status === 'ready' ? 100 : 0;
 
   return {
     ...repo,
     filesTotal,
     filesProcessed,
     chunkCount,
+    indexingFilesTotal,
+    indexingFilesProcessed,
     desc: repo.description?.trim() || 'No description provided.',
     lang: repo.language || 'Not specified',
     color: LANGUAGE_COLORS[repo.language || ''] || '#9fb4be',
     branch: repo.defaultBranch || '—',
     vis: repo.isPrivate ? 'private' : 'public',
-    status: repo.indexStatus === 'READY' ? 'ready'
-      : repo.indexStatus === 'INDEXING' ? 'indexing'
-      : repo.indexStatus === 'FAILED' ? 'failed'
-      : 'new',
+    status,
     chunks: chunkCount,
     progress,
   };
@@ -95,6 +108,8 @@ export function withRepositoryStatus(
     filesTotal: status.filesTotal,
     filesProcessed: status.filesProcessed,
     chunkCount: status.chunkCount,
+    indexingFilesTotal: status.indexingFilesTotal,
+    indexingFilesProcessed: status.indexingFilesProcessed,
     indexedAt: status.indexedAt,
     errorMessage: status.errorMessage,
   });
@@ -119,3 +134,4 @@ export function getRepositoryStatus(id: string): Promise<RepositoryStatusRespons
 export function startRepositoryIndexing(id: string): Promise<RepositoryResponse> {
   return apiRequest<RepositoryResponse>(`/api/repos/${encodeURIComponent(id)}/index`, { method: 'POST' });
 }
+

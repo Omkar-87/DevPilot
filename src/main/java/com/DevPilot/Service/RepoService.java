@@ -8,6 +8,8 @@ import com.DevPilot.Exceptions.NotFoundException;
 import com.DevPilot.Repository.RepoRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
@@ -18,6 +20,9 @@ public class RepoService {
     private final UserService userService;
     private  final RepoRepository repoRepository;
     private  final GitHubApiClient gitHubApiClient;
+    private final VectorStore vectorStore;
+    private final IndexingProgressStore indexingProgressStore;
+
     @Transactional
     public List<RepositoryResponse> syncRepo(UUID userId)
     {
@@ -25,6 +30,7 @@ public class RepoService {
         String token=userService.decryptAccessToken(user);
         List<Map<String,Object>>allRepo=gitHubApiClient.listUserRepos(token);
         List<Repository>saved=new ArrayList<>();
+        Set<Long> remoteRepoIds = new HashSet<>();
         for(Map<String,Object>remote:allRepo)
         {
             Object remoteId = remote.get("id");
@@ -32,6 +38,7 @@ public class RepoService {
                 throw new IllegalStateException("GitHub repository response is missing a numeric id.");
             }
             Long ghRepoId = ghRepoIdValue.longValue();
+            remoteRepoIds.add(ghRepoId);
             Repository repo = repoRepository.findByUserIdAndGhRepoId(userId, ghRepoId)
                     .orElseGet(Repository::new);
             String fullName = (String) remote.get("full_name");
@@ -56,9 +63,19 @@ public class RepoService {
             repo.setHtmlUrl(htmlUrl);
             repo.setDescription(description);
             saved.add(repoRepository.save(repo));
-
-
         }
+
+        // The API response is fully paginated before reconciliation, so repositories
+        // missing from this successful response are no longer accessible to this user.
+        List<Repository> staleRepos = repoRepository.findByUserIdOrderByFullNameAsc(userId).stream()
+                .filter(repo -> !remoteRepoIds.contains(repo.getGhRepoId()))
+                .toList();
+        for (Repository staleRepo : staleRepos) {
+            deleteVectorsForRepository(staleRepo.getId());
+            indexingProgressStore.finish(staleRepo.getId());
+            repoRepository.delete(staleRepo);
+        }
+
         return saved.stream()
                 .sorted(Comparator.comparing(Repository::getFullName, String.CASE_INSENSITIVE_ORDER))
                 .map(this::toResponse)
@@ -68,6 +85,10 @@ public class RepoService {
 
 
     public RepositoryResponse toResponse(Repository repo) {
+        repo = recoverInterruptedIndexing(repo);
+        IndexingProgressStore.Progress progress = repo.getIndexStatus() == com.DevPilot.IndexStatus.INDEXING
+                ? indexingProgressStore.get(repo.getId())
+                : new IndexingProgressStore.Progress(0, 0);
         return  new RepositoryResponse(repo.getId(),
                 repo.getGhRepoId(),
                 repo.getOwner(),
@@ -83,7 +104,9 @@ public class RepoService {
                 repo.getChunkCount(),
                 repo.getFilesTotal(),
                 repo.getFilesProcessed(),
-                repo.getErrorMessage()
+                repo.getErrorMessage(),
+                progress.filesTotal(),
+                progress.filesProcessed()
         );
     }
     @SuppressWarnings("unchecked")
@@ -105,14 +128,19 @@ public class RepoService {
        return repoRepository.findByUserIdOrderByFullNameAsc(userId).stream().map(this::toResponse).toList();
     }
     public IndexStatusReponse findStatus(UUID userId, UUID repoId) {
-        Repository repo = requireOwned(repoId, userId);
+        Repository repo = recoverInterruptedIndexing(requireOwned(repoId, userId));
+        IndexingProgressStore.Progress progress = repo.getIndexStatus() == com.DevPilot.IndexStatus.INDEXING
+                ? indexingProgressStore.get(repo.getId())
+                : new IndexingProgressStore.Progress(0, 0);
         return new IndexStatusReponse(repo.getId(),
                 repo.getIndexStatus(),
                 repo.getFilesTotal(),
                 repo.getFilesProcessed(),
                 repo.getChunkCount(),
                 repo.getIndexedAt(),
-                repo.getErrorMessage());
+                repo.getErrorMessage(),
+                progress.filesTotal(),
+                progress.filesProcessed());
     }
     @Transactional
     public Repository requireOwned(UUID repoId, UUID userId) {
@@ -121,6 +149,22 @@ public class RepoService {
 
     }
 
+    private void deleteVectorsForRepository(UUID repositoryId) {
+        FilterExpressionBuilder builder = new FilterExpressionBuilder();
+        vectorStore.delete(builder.eq("repositoryId", repositoryId.toString()).build());
+    }
+
+    private Repository recoverInterruptedIndexing(Repository repo) {
+        if (repo.getIndexStatus() == com.DevPilot.IndexStatus.INDEXING
+                && !indexingProgressStore.isActive(repo.getId())) {
+            repo.setIndexStatus(com.DevPilot.IndexStatus.FAILED);
+            repo.setErrorMessage("Indexing was interrupted. Retry indexing to resume.");
+            return repoRepository.save(repo);
+        }
+        return repo;
+    }
+
 
 }
+
 

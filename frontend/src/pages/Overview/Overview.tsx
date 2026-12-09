@@ -105,7 +105,7 @@ export default function Overview() {
                         <div>
                           <div className="u73">{repo.fullName} · {repo.status === 'indexing' ? 'Indexing' : 'Failed'}</div>
                           <div className="u74">{repo.status === 'indexing'
-                            ? `${number(repo.filesProcessed)} of ${number(repo.filesTotal)} files · ${number(repo.chunkCount)} chunks`
+                            ? `${number(repo.indexingFilesProcessed)} of ${number(repo.indexingFilesTotal)} files this run · ${number(repo.chunkCount)} indexed chunks`
                             : repo.errorMessage || 'Indexing failed'}</div>
                         </div>
                       </Link>
@@ -134,3 +134,4 @@ export default function Overview() {
     </div>
   );
 }
+

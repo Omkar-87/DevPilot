@@ -33,16 +33,15 @@ import java.util.UUID;
 public class IndexingService {
 
     private final RepoRepository repoRepository;
-    private final RepoService repoService;
     private final UserService userService;
     private final GitHubApiClient gitHubApiClient;
     private final CodeChunker codeChunker;
     private final GithubLimiter rateLimiter;
     private final CodeFileFilter codeFileFilter;
     private final VectorStore vectorStore;
+    private final IndexingProgressStore indexingProgressStore;
 
     private static final int VECTOR_BATCH_SIZE = 32;
-    private static final int PROGRESS_UPDATE_EVERY_FILES = 5;
 
     @Value("${app.indexing.max-file-bytes:200000}")
     private long maxFileBytes;
@@ -56,18 +55,17 @@ public class IndexingService {
         Repository repo = repoRepository.findByIdAndUserId(repoId, userID)
                 .orElseThrow(() -> new NotFoundException("Repository not found: " + repoId));
 
-        if (repo.getIndexStatus() == IndexStatus.INDEXING) {
+        if (repo.getIndexStatus() == IndexStatus.INDEXING && indexingProgressStore.isActive(repoId)) {
             throw new BadRequestException("Repository is already being indexed.");
         }
 
         repo.setIndexStatus(IndexStatus.INDEXING);
-        repo.setFilesTotal(0);
-        repo.setFilesProcessed(0);
-        repo.setChunkCount(0);
         repo.setErrorMessage(null);
         repo.setUpdatedAt(Instant.now());
 
-        return repoRepository.save(repo);
+        Repository saved = repoRepository.save(repo);
+        indexingProgressStore.start(repoId);
+        return saved;
     }
 
     @Async("indexingExecutor")
@@ -123,6 +121,7 @@ public class IndexingService {
         UUID repoId = repository.getId();
 
         deleteAllVectorsForRepo(repoId);
+        resetRepositoryCounts(repoId);
 
         Map<String, Object> treeResponse = gitHubApiClient.getRepoTree(
                 token,
@@ -133,7 +132,7 @@ public class IndexingService {
 
         List<String> files = listIndexableFiles(treeResponse);
 
-        updateProgress(repoId, files.size(), 0, 0, IndexStatus.INDEXING, null);
+        updateProgress(repoId, files.size(), 0);
 
         List<Document> batch = new ArrayList<>();
 
@@ -169,22 +168,13 @@ public class IndexingService {
                 }
 
             } catch (Exception fileEx) {
-                log.warn("Skipping file {} in repo {}: {}",
+                log.error("Indexing file {} in repo {} failed: {}",
                         filePath, repository.getFullName(), fileEx.getMessage());
+                throw new IllegalStateException("Failed to index file " + filePath, fileEx);
             }
 
             processedChunk++;
-
-            if (processedChunk % PROGRESS_UPDATE_EVERY_FILES == 0) {
-                updateProgress(
-                        repoId,
-                        files.size(),
-                        processedChunk,
-                        totalChunks,
-                        IndexStatus.INDEXING,
-                        null
-                );
-            }
+            updateProgress(repoId, files.size(), processedChunk);
 
             rateLimiter.pause();
         }
@@ -221,7 +211,7 @@ public class IndexingService {
         int chunkCount = repo.getChunkCount() != null ? repo.getChunkCount() : 0;
         int processedCount = 0;
 
-        updateProgress(repoId, changedFiles.size(), 0, chunkCount, IndexStatus.INDEXING, null);
+        updateProgress(repoId, changedFiles.size(), 0);
 
         for (Map<String, Object> fileChange : changedFiles) {
 
@@ -232,52 +222,25 @@ public class IndexingService {
                     ? String.valueOf(fileChange.get("previous_filename"))
                     : null;
 
-            try {
-                switch (status) {
+            boolean removed = "removed".equals(status);
+            String oldPath = "renamed".equals(status) && previousPath != null ? previousPath : path;
+            FileSnapshot oldFile = "added".equals(status)
+                    ? FileSnapshot.NOT_INDEXED
+                    : readFileSnapshot(repo, token, oldPath, baseSha);
 
-                    case "removed" -> {
-                        deleteVectorsForFile(repoId, path);
-                        filesTotal--;
-                    }
+            if (oldPath != null) deleteVectorsForFile(repoId, oldPath);
+            if (!oldPath.equals(path)) deleteVectorsForFile(repoId, path);
 
-                    case "renamed" -> {
-                        if (previousPath != null) {
-                            deleteVectorsForFile(repoId, previousPath);
-                        }
+            FileSnapshot newFile = removed
+                    ? FileSnapshot.NOT_INDEXED
+                    : reindexFile(repo, token, path, headSha);
 
-                        deleteVectorsForFile(repoId, path);
-                        chunkCount += reindexFile(repo, token, path, headSha);
-                    }
-
-                    case "added" -> {
-                        deleteVectorsForFile(repoId, path);
-                        chunkCount += reindexFile(repo, token, path, headSha);
-                        filesTotal++;
-                    }
-
-                    default -> {
-                        deleteVectorsForFile(repoId, path);
-                        chunkCount += reindexFile(repo, token, path, headSha);
-                    }
-                }
-
-            } catch (Exception fileEx) {
-                log.warn("Skipping changed file {} in repo {}: {}",
-                        path, repo.getFullName(), fileEx.getMessage());
-            }
+            filesTotal += (newFile.indexed() ? 1 : 0) - (oldFile.indexed() ? 1 : 0);
+            chunkCount += newFile.chunks() - oldFile.chunks();
 
             processedCount++;
 
-            if (processedCount % PROGRESS_UPDATE_EVERY_FILES == 0) {
-                updateProgress(
-                        repoId,
-                        changedFiles.size(),
-                        processedCount,
-                        chunkCount,
-                        IndexStatus.INDEXING,
-                        null
-                );
-            }
+            updateProgress(repoId, changedFiles.size(), processedCount);
 
             rateLimiter.pause();
         }
@@ -290,47 +253,84 @@ public class IndexingService {
                 headSha
         );
 
-        log.info("Incremental index: {} changed files, running chunk estimate {}, for repo {}",
-                changedFiles.size(), chunkCount, repo.getFullName());
+        log.info("Incremental index: {} changed files, {} files and {} chunks for repo {}",
+                changedFiles.size(), filesTotal, chunkCount, repo.getFullName());
 
         return true;
     }
 
-    private int reindexFile(Repository repo, String token, String path, String commitSha) {
+    private FileSnapshot reindexFile(Repository repo, String token, String path, String commitSha) {
 
         if (!codeFileFilter.isPathEligible(path)) {
-            return 0;
+            return FileSnapshot.NOT_INDEXED;
         }
 
         Map<String, Object> fileResponse = gitHubApiClient.getFileContent(
                 token, repo.getOwner(), repo.getName(), path, commitSha
         );
 
-        String content = decodeFileContent(fileResponse);
+        return snapshotFileResponse(repo, path, fileResponse, commitSha, true);
+    }
 
-        if (content == null || content.isBlank()) {
-            return 0;
+    private FileSnapshot readFileSnapshot(Repository repo, String token, String path, String commitSha) {
+        if (!codeFileFilter.isPathEligible(path)) {
+            return FileSnapshot.NOT_INDEXED;
         }
 
-        if (content.getBytes(StandardCharsets.UTF_8).length > maxFileBytes) {
-            return 0;
-        }
-
-        List<Document> chunks = codeChunker.chunkFile(
-                repo.getId(), path, content, commitSha
+        Map<String, Object> fileResponse = gitHubApiClient.getFileContent(
+                token, repo.getOwner(), repo.getName(), path, commitSha
         );
+        return snapshotFileResponse(repo, path, fileResponse, commitSha, false);
+    }
 
-        if (chunks.isEmpty()) {
-            return 0;
+    private FileSnapshot snapshotFileResponse(
+            Repository repo, String path, Map<String, Object> fileResponse, String commitSha,
+            boolean storeVectors) {
+        if (fileResponse == null) {
+            return FileSnapshot.NOT_INDEXED;
         }
 
-        vectorStore.add(chunks);
+        String content = decodeFileContent(fileResponse);
+        if (content == null) {
+            return FileSnapshot.NOT_INDEXED;
+        }
 
-        return chunks.size();
+        byte[] contentBytes = content.getBytes(StandardCharsets.UTF_8);
+        Object declaredSize = fileResponse.get("size");
+        long size = declaredSize instanceof Number number ? number.longValue() : contentBytes.length;
+        if (size <= 0 || size > maxFileBytes || contentBytes.length > maxFileBytes) {
+            return FileSnapshot.NOT_INDEXED;
+        }
+
+        List<Document> chunks = content.isBlank()
+                ? List.of()
+                : codeChunker.chunkFile(repo.getId(), path, content, commitSha);
+        if (storeVectors && !chunks.isEmpty()) {
+            vectorStore.add(chunks);
+        }
+        return new FileSnapshot(true, chunks.size());
+    }
+
+    private record FileSnapshot(boolean indexed, int chunks) {
+        private static final FileSnapshot NOT_INDEXED = new FileSnapshot(false, 0);
+    }
+
+    private void updateProgress(UUID repoId, int filesTotal, int filesProcessed) {
+        indexingProgressStore.update(repoId, filesTotal, filesProcessed);
+    }
+
+    @Transactional
+    protected void resetRepositoryCounts(UUID repoId) {
+        repoRepository.findById(repoId).ifPresent(repo -> {
+            repo.setFilesTotal(0);
+            repo.setFilesProcessed(0);
+            repo.setChunkCount(0);
+            repo.setUpdatedAt(Instant.now());
+            repoRepository.save(repo);
+        });
     }
 
     private void deleteVectorsForFile(UUID repoId, String filePath) {
-
         FilterExpressionBuilder b = new FilterExpressionBuilder();
 
         vectorStore.delete(
@@ -433,27 +433,6 @@ public class IndexingService {
     }
 
     @Transactional
-    protected void updateProgress(
-            UUID repoId,
-            int filesTotal,
-            int filesProcessed,
-            int chunkCount,
-            IndexStatus status,
-            String errorMessage) {
-
-        repoRepository.findById(repoId).ifPresent(repo -> {
-            repo.setFilesTotal(filesTotal);
-            repo.setFilesProcessed(filesProcessed);
-            repo.setChunkCount(chunkCount);
-            repo.setIndexStatus(status);
-            repo.setErrorMessage(errorMessage);
-            repo.setUpdatedAt(Instant.now());
-
-            repoRepository.save(repo);
-        });
-    }
-
-    @Transactional
     protected void markReady(
             UUID repoId,
             int filesTotal,
@@ -472,6 +451,7 @@ public class IndexingService {
             repo.setUpdatedAt(Instant.now());
 
             repoRepository.save(repo);
+            indexingProgressStore.finish(repoId);
         });
     }
 
@@ -486,6 +466,9 @@ public class IndexingService {
             repo.setUpdatedAt(Instant.now());
 
             repoRepository.save(repo);
+            indexingProgressStore.finish(repoId);
         });
     }
+
 }
+

@@ -25,7 +25,7 @@ function look(repo: RepositoryView) {
       return {
         bs: 'solid', bc: 'rgba(129,140,248,.45)', bg: 'linear-gradient(160deg, rgba(99,102,241,.12), rgba(11,22,29,.85) 55%)',
         canim: `${P}glowIndigo 2.4s ease-in-out infinite`, topLine: 'linear-gradient(90deg, transparent, #818cf8, transparent)',
-        stepText: `${repo.filesProcessed.toLocaleString('en-US')} of ${repo.filesTotal.toLocaleString('en-US')} files processed`, pctText: `${repo.progress}%`,
+        stepText: `${repo.indexingFilesProcessed.toLocaleString('en-US')} of ${repo.indexingFilesTotal.toLocaleString('en-US')} files processed`, pctText: `${repo.progress}%`,
         barBg: 'repeating-linear-gradient(135deg,#818cf8 0 7px,#6366f1 7px 14px)', barSize: '28px 28px', barAnim: `${P}stripes 1s linear infinite`,
       };
     case 'new':
@@ -52,9 +52,10 @@ export function useRepositories() {
 
   const shown = useMemo(() => {
     const query = q.trim().toLowerCase();
+    const statusFilter = st === 'Pending' ? 'new' : st.toLowerCase();
     return repos.filter((repo) =>
       (vis === 'All' || repo.vis === vis.toLowerCase()) &&
-      (st === 'All' || repo.status === st.toLowerCase()) &&
+      (st === 'All' || repo.status === statusFilter) &&
       (!query || repo.name.toLowerCase().includes(query) || repo.owner.toLowerCase().includes(query)),
     );
   }, [q, repos, st, vis]);
@@ -97,3 +98,4 @@ export function useRepositories() {
     onSync: () => { void sync(); },
   };
 }
+

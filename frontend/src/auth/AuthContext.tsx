@@ -12,6 +12,23 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+const SESSION_ESTABLISHED_KEY = 'devpilot:session-established';
+
+function hadEstablishedSession(): boolean {
+  try {
+    return window.sessionStorage.getItem(SESSION_ESTABLISHED_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function clearEstablishedSession(): void {
+  try {
+    window.sessionStorage.removeItem(SESSION_ESTABLISHED_KEY);
+  } catch {
+    // Session storage is only a hint for the expired-session message.
+  }
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserResponse | null>(null);
@@ -19,27 +36,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [sessionExpired, setSessionExpired] = useState(false);
   const authenticated = useRef(false);
+  const authRequestId = useRef(0);
 
   const refresh = useCallback(async () => {
+    const requestId = ++authRequestId.current;
     setLoading(true);
     setError(null);
     setSessionExpired(false);
     try {
-      setUser(await getCurrentUser());
+      const currentUser = await getCurrentUser();
+      if (requestId !== authRequestId.current) return;
+      setUser(currentUser);
       authenticated.current = true;
+      try {
+        window.sessionStorage.setItem(SESSION_ESTABLISHED_KEY, 'true');
+      } catch {
+        // The backend cookie remains the source of truth for authentication.
+      }
     } catch (reason) {
-      if (reason instanceof ApiError && reason.status === 401 && authenticated.current) setSessionExpired(true);
+      if (requestId !== authRequestId.current) return;
+      if (reason instanceof ApiError && reason.status === 401 && (authenticated.current || hadEstablishedSession())) {
+        setSessionExpired(true);
+        clearEstablishedSession();
+      }
       authenticated.current = false;
       setUser(null);
       if (!(reason instanceof ApiError && reason.status === 401)) {
         setError(getErrorMessage(reason, 'Could not verify your session.'));
       }
     } finally {
-      setLoading(false);
+      if (requestId === authRequestId.current) setLoading(false);
     }
   }, []);
 
   const signOut = useCallback(async () => {
+    ++authRequestId.current;
     try {
       await logout();
     } catch (reason) {
@@ -49,11 +80,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setError(null);
     setSessionExpired(false);
+    clearEstablishedSession();
   }, []);
 
   useEffect(() => {
     const onAuthenticationRequired = () => {
-      if (authenticated.current) setSessionExpired(true);
+      ++authRequestId.current;
+      if (authenticated.current || hadEstablishedSession()) {
+        setSessionExpired(true);
+        clearEstablishedSession();
+      }
       authenticated.current = false;
       setUser(null);
       setLoading(false);
@@ -73,3 +109,4 @@ export function useAuth(): AuthContextValue {
   if (!value) throw new Error('useAuth must be used inside AuthProvider.');
   return value;
 }
+

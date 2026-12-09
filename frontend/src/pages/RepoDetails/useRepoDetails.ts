@@ -20,10 +20,16 @@ export function useRepoDetails() {
 
   const load = useCallback(async (repositoryId: string, active: () => boolean) => {
     try {
-      const [details, status] = await Promise.all([getRepository(repositoryId), getRepositoryStatus(repositoryId)]);
-      if (active()) {
-        setRepo(withRepositoryStatus(details, status));
+      const details = await getRepository(repositoryId);
+      if (!active()) return;
+      setRepo(toRepositoryView(details));
+      try {
+        const status = await getRepositoryStatus(repositoryId);
+        if (!active()) return;
+        setRepo((current) => current ? withRepositoryStatus(current, status) : current);
         setError(null);
+      } catch (reason) {
+        if (active()) setError(getErrorMessage(reason, 'Could not load repository status.'));
       }
     } catch (reason) {
       if (active()) setError(getErrorMessage(reason, 'Could not load repository details.'));
@@ -40,6 +46,8 @@ export function useRepoDetails() {
       return () => { active = false; };
     }
     setLoading(true);
+    setRepo(null);
+    setError(null);
     void load(id, () => active);
     return () => { active = false; };
   }, [id, load]);
@@ -76,6 +84,15 @@ export function useRepoDetails() {
     try {
       setRepo(toRepositoryView(await startRepositoryIndexing(repo.id)));
     } catch (reason) {
+      try {
+        const status = await getRepositoryStatus(repo.id);
+        if (status.indexStatus === 'INDEXING') {
+          setRepo((current) => current ? withRepositoryStatus(current, status) : current);
+          return;
+        }
+      } catch {
+        // Keep the original start error when the current status is unavailable.
+      }
       setError(getErrorMessage(reason, 'Could not start repository indexing.'));
     } finally {
       setStarting(false);
@@ -93,7 +110,7 @@ export function useRepoDetails() {
   const progress = repo?.progress || 0;
   const steps: Step[] = repo ? [{
     label: phase === 'ready' ? 'Indexing complete'
-      : phase === 'indexing' ? `${repo.filesProcessed.toLocaleString()} of ${repo.filesTotal.toLocaleString()} files processed`
+      : phase === 'indexing' ? `${repo.indexingFilesProcessed.toLocaleString()} of ${repo.indexingFilesTotal.toLocaleString()} files processed`
       : phase === 'failed' ? 'Indexing failed' : 'Waiting to be indexed',
     icon: 'M12 3v12M7 11l5 5 5-5M5 21h14',
     bd: phase === 'ready' ? '#14b8c8' : phase === 'failed' ? '#fb923c' : phase === 'indexing' ? '#818cf8' : 'rgba(255,255,255,.14)',
@@ -124,3 +141,4 @@ export function useRepoDetails() {
     steps, onIndex,
   };
 }
+

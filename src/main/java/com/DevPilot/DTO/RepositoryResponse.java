@@ -21,7 +21,10 @@ public record RepositoryResponse(
         Integer chunkCount,
         Integer filesTotal,
         Integer filesProcessed,
-        String errorMessage
+        String errorMessage,
+        Integer indexingFilesTotal,
+        Integer indexingFilesProcessed
 ) {}
+
 
 

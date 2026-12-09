@@ -12,6 +12,9 @@ public record IndexStatusReponse(
         Integer filesProcessed,
         Integer chunkCount,
         Instant indexedAt,
-        String errorMessage
+        String errorMessage,
+        Integer indexingFilesTotal,
+        Integer indexingFilesProcessed
 ) {}
+
 

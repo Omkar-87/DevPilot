@@ -244,7 +244,7 @@ export default function Landing() {
                     <span className="u55"></span>
                     <span className="u55"></span>
                   </div>
-                  <div className="u56"><span className="u57"></span>acme/payments-api<span className="u58">sample</span></div>
+                  <div className="u56"><span className="u57"></span>Repository preview<span className="u58">preview</span></div>
                   <div className="u59"></div>
                 </div>
                 <div className="u60">
@@ -801,3 +801,4 @@ export default function Landing() {
     </div>
   );
 }
+

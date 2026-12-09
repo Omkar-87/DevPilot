@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getErrorMessage } from '../services/api';
 import {
   getRepositories,
@@ -16,16 +16,19 @@ export function useRepositoriesData() {
   const [syncing, setSyncing] = useState(false);
   const [synced, setSynced] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const repositoryRequestId = useRef(0);
 
   const refresh = useCallback(async () => {
+    const requestId = ++repositoryRequestId.current;
     setLoading(true);
     setError(null);
     try {
-      setRepos((await getRepositories()).map(toRepositoryView));
+      const response = await getRepositories();
+      if (requestId === repositoryRequestId.current) setRepos(response.map(toRepositoryView));
     } catch (reason) {
-      setError(getErrorMessage(reason, 'Could not load repositories.'));
+      if (requestId === repositoryRequestId.current) setError(getErrorMessage(reason, 'Could not load repositories.'));
     } finally {
-      setLoading(false);
+      if (requestId === repositoryRequestId.current) setLoading(false);
     }
   }, []);
 
@@ -46,13 +49,16 @@ export function useRepositoriesData() {
       if (requestInFlight) return;
       requestInFlight = true;
       try {
-        const statuses = await Promise.all(ids.map((id) => getRepositoryStatus(id)));
+        const results = await Promise.allSettled(ids.map((id) => getRepositoryStatus(id)));
         if (!active) return;
+        const statuses = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
         const statusById = new Map(statuses.map((status) => [status.repositoryId, status]));
         setRepos((current) => current.map((repo) => {
           const status = statusById.get(repo.id);
           return status ? withRepositoryStatus(repo, status) : repo;
         }));
+        const failed = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+        if (failed) setError(getErrorMessage(failed.reason, 'Could not refresh indexing status.'));
       } catch (reason) {
         if (active) setError(getErrorMessage(reason, 'Could not refresh indexing status.'));
       } finally {
@@ -68,13 +74,18 @@ export function useRepositoriesData() {
 
   const sync = useCallback(async () => {
     if (syncing) return;
+    const requestId = ++repositoryRequestId.current;
     setSyncing(true);
     setError(null);
+    setSynced(false);
     try {
-      setRepos((await syncRepositories()).map(toRepositoryView));
-      setSynced(true);
+      const response = await syncRepositories();
+      if (requestId === repositoryRequestId.current) {
+        setRepos(response.map(toRepositoryView));
+        setSynced(true);
+      }
     } catch (reason) {
-      setError(getErrorMessage(reason, 'Could not synchronize repositories.'));
+      if (requestId === repositoryRequestId.current) setError(getErrorMessage(reason, 'Could not synchronize repositories.'));
     } finally {
       setSyncing(false);
     }
@@ -86,9 +97,21 @@ export function useRepositoriesData() {
       const updated = toRepositoryView(await startRepositoryIndexing(id));
       setRepos((current) => current.map((repo) => repo.id === updated.id ? updated : repo));
     } catch (reason) {
+      try {
+        const status = await getRepositoryStatus(id);
+        if (status.indexStatus === 'INDEXING') {
+          setRepos((current) => current.map((repo) => repo.id === id
+            ? withRepositoryStatus(repo, status)
+            : repo));
+          return;
+        }
+      } catch {
+        // Keep the original start error when status cannot be recovered.
+      }
       setError(getErrorMessage(reason, 'Could not start repository indexing.'));
     }
   }, []);
 
   return { repos, loading, syncing, synced, error, refresh, sync, startIndexing };
 }
+
