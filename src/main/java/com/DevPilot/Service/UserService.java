@@ -1,48 +1,68 @@
+
 package com.DevPilot.Service;
 
 import com.DevPilot.Entity.User;
+import com.DevPilot.Exceptions.NotFoundException;
 import com.DevPilot.Repository.UserRepository;
-import com.DevPilot.Security.CryptoConfig;
+
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.security.crypto.encrypt.TextEncryptor;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
-import static net.minidev.asm.DefaultConverter.convertToChar;
-import static net.minidev.asm.DefaultConverter.convertToLong;
 @Service
 @RequiredArgsConstructor
 public class UserService {
-   private final UserRepository userRepo;
-    private  final TextEncryptor textEncryptor;
+
+    private final UserRepository userRepo;
+    private final TextEncryptor textEncryptor;
 
     @Transactional
-    public User upsertFromGithub(Map<String,Object> attributes, String rawAcessToken, String scopes) {
-        Long githubId=convertToLong(attributes.get("id"));
-        String userName= attributes.get("gitHubusername").toString();
-        String displayName= attributes.get("displayName").toString();
-        if(displayName==null)
-        {
-            displayName=userName;
+    public User upsertFromGithub(
+            Map<String, Object> attributes,
+            String rawAccessToken,
+            String scopes
+    ) {
+
+        Object githubIdValue = attributes.get("id");
+
+        if (!(githubIdValue instanceof Number number)) {
+            throw new IllegalArgumentException("Invalid GitHub user ID");
         }
-        String avatatUrl= attributes.get("avatarUrl").toString();
-        String encryptedToken=textEncryptor.encrypt(rawAcessToken);
-        User user=userRepo.findByGithubId(githubId).orElse(new User());
-        user.setAcessToken(encryptedToken);
+
+        Long githubId = number.longValue();
+
+        String username = (String) attributes.get("login");
+
+        if (username == null || username.isBlank()) {
+            throw new IllegalArgumentException("GitHub username is missing");
+        }
+
+        String displayName = (String) attributes.get("name");
+
+        if (displayName == null || displayName.isBlank()) {
+            displayName = username;
+        }
+
+        String avatarUrl = (String) attributes.get("avatar_url");
+
+        String encryptedToken = textEncryptor.encrypt(rawAccessToken);
+
+        User user = userRepo.findByGithubId(githubId)
+                .orElseGet(User::new);
+
         user.setGithubId(githubId);
+        user.setGitHubusername(username);
         user.setDisplayName(displayName);
-        user.setAvatarUrl(avatatUrl);
+        user.setAvatarUrl(avatarUrl);
+        user.setAcessToken(encryptedToken);
         user.setTokenScopes(scopes);
-        user.setGitHubusername(userName);
-        return user;
 
-
-
-
+        return userRepo.save(user);
     }
 
     public String decryptAccessToken(User user) {
@@ -50,6 +70,9 @@ public class UserService {
     }
 
     public User requiredByid(UUID userId) {
-        return userRepo.findByUserid(userId);
+        return userRepo.findById(userId)
+                .orElseThrow(() ->
+                        new NotFoundException("User not found: " + userId)
+                );
     }
 }

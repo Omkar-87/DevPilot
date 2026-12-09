@@ -126,6 +126,11 @@ public class IndexingService {
                 repository.getName(),
                 repository.getDefaultBranch()
         );
+        if (Boolean.TRUE.equals(treeResponse.get("truncated"))) {
+            throw new IllegalStateException(
+                    "GitHub returned an incomplete repository tree."
+            );
+        }
 
         List<String> files = listIndexableFiles(treeResponse);
 
@@ -164,8 +169,9 @@ public class IndexingService {
                 }
 
             } catch (Exception fileEx) {
-                log.warn("Skipping file {} in repo {}: {}",
-                        filePath, repository.getFullName(), fileEx.getMessage());
+                throw new IllegalStateException(
+                        "Failed to index file: " + filePath, fileEx
+                );
             }
 
             processedChunk++;
@@ -257,9 +263,10 @@ public class IndexingService {
                 }
 
             } catch (Exception fileEx) {
-                log.warn("Skipping changed file {} in repo {}: {}",
-                        path, repo.getFullName(), fileEx.getMessage());
-            }
+            throw new IllegalStateException(
+                    "Failed to index changed file: " + path, fileEx
+            );
+        }
 
             processedCount++;
 

@@ -76,11 +76,21 @@ public class GitHubApiClient {
     }
     public String getBranchHeadSha(String accessToken, String owner, String repo, String branch)
     {
-        Map<String,Object>response= client(accessToken).get().uri("/repos/{owner}/{repo}/git/trees/{branch}", owner, repo, branch).retrieve().body(MAP);
-        Map<String,Object>commit= (Map<String, Object>) response.get("commit");
-        return (String) commit.get("sha");
+        Map<String,Object>response= client(accessToken).get().uri("/repos/{owner}/{repo}/branches/{branch}", owner, repo, branch).retrieve().body(MAP);
+        if (response == null || !(response.get("commit") instanceof Map<?, ?> commit)) {
+            throw new IllegalStateException("Unable to retrieve branch commit");
+        }
 
+        Object sha = commit.get("sha");
+
+        if (sha == null) {
+            throw new IllegalStateException("Branch commit SHA is missing");
+        }
+
+        return sha.toString();
     }
+
+
     public Map<String, Object> compareCommits(String accessToken, String owner, String repo, String baseSha, String headSha) {
         return client(accessToken).get()
                 .uri("/repos/{owner}/{repo}/compare/{base}...{head}", owner, repo, baseSha, headSha)

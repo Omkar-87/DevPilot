@@ -11,7 +11,6 @@ import java.util.UUID;
 
 public interface RepoRepository extends JpaRepository<Repository, UUID> {
 
-    List<Repository> findByUserIdByFullNameAsc(UUID userId);
     Optional<Repository> findByIdAndUserId(UUID id,UUID userId);
     Optional<Repository> findByUserIdAndGhRepoId(UUID userId, Long ghRepoId);
 

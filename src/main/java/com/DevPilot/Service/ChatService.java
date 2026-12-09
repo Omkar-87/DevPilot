@@ -4,7 +4,8 @@ import com.DevPilot.DTO.ChatRequest;
 import com.DevPilot.DTO.ChatResponse;
 import com.DevPilot.DTO.ChatSource;
 import com.DevPilot.Entity.Repository;
-import com.DevPilot.Entity.User;
+
+import com.DevPilot.Exceptions.BadRequestException;
 import com.DevPilot.Exceptions.NotFoundException;
 import com.DevPilot.IndexStatus;
 import com.DevPilot.Repository.RepoRepository;
@@ -36,7 +37,7 @@ public class ChatService {
         Repository repository=repoRepository.findByIdAndUserId(chatRequest.repositoryId(),userId).orElseThrow(()-> new NotFoundException("Repository Not found"));
         if(repository.getIndexStatus()!= IndexStatus.READY)
         {
-            throw new RuntimeException("Still not Indexed");
+            throw new BadRequestException("Still not Indexed");
         }
         FilterExpressionBuilder filterExpressionBuilder=new FilterExpressionBuilder();
         Filter.Expression filter=filterExpressionBuilder.eq(RagSettings.METADATA_REPO_ID,chatRequest.repositoryId().toString()).build();

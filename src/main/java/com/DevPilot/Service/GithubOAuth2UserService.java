@@ -1,6 +1,7 @@
 package com.DevPilot.Service;
 
 import com.DevPilot.Entity.User;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
@@ -13,9 +14,10 @@ import org.springframework.stereotype.Service;
 import java.util.Set;
 
 @Service
+@RequiredArgsConstructor
 public class GithubOAuth2UserService implements OAuth2UserService<OAuth2UserRequest,OAuth2User> {
-    @Autowired
-    UserService userService;
+
+    private  final UserService userService;
 
 
     private final DefaultOAuth2UserService delegate=new DefaultOAuth2UserService();
@@ -23,10 +25,10 @@ public class GithubOAuth2UserService implements OAuth2UserService<OAuth2UserRequ
     @Override
     public @Nullable OAuth2User loadUser(OAuth2UserRequest userRequest) throws OAuth2AuthenticationException {
         OAuth2User oAuth2User= delegate.loadUser(userRequest);
-        String rawAcessToken=userRequest.getAccessToken().getTokenValue();
-        Set<String> scopesSet=userRequest.getAccessToken().getScopes();
-        String Scopes=String.join(",",scopesSet);
-        User user=userService.upsertFromGithub(oAuth2User.getAttributes(),rawAcessToken,Scopes);
+        String rawAccessToken=userRequest.getAccessToken().getTokenValue();
+        Set<String> scopes=userRequest.getAccessToken().getScopes();
+        String scopeString=String.join(",",scopes);
+        User user=userService.upsertFromGithub(oAuth2User.getAttributes(),rawAccessToken,scopes);
 
         return new AppUserPrincipal(user,oAuth2User.getAttributes());
     }
