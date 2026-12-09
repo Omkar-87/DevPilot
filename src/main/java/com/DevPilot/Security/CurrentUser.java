@@ -1,8 +1,8 @@
 package com.DevPilot.Security;
 
 import com.DevPilot.Entity.User;
+import com.DevPilot.Exceptions.UnauthorizedException;
 import com.DevPilot.Service.AppUserPrincipal;
-import com.openai.errors.UnauthorizedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
