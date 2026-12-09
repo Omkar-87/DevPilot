@@ -17,8 +17,8 @@ import static net.minidev.asm.DefaultConverter.convertToLong;
 @Service
 @RequiredArgsConstructor
 public class UserService {
-    UserRepository userRepo;
-    TextEncryptor textEncryptor;
+   private final UserRepository userRepo;
+    private  final TextEncryptor textEncryptor;
 
     @Transactional
     public User upsertFromGithub(Map<String,Object> attributes, String rawAcessToken, String scopes) {

@@ -39,7 +39,7 @@ public class ChatService {
             throw new RuntimeException("Still not Indexed");
         }
         FilterExpressionBuilder filterExpressionBuilder=new FilterExpressionBuilder();
-        Filter.Expression filter=filterExpressionBuilder.eq("reposiotryID",chatRequest.repositoryId().toString()).build();
+        Filter.Expression filter=filterExpressionBuilder.eq(RagSettings.METADATA_REPO_ID,chatRequest.repositoryId().toString()).build();
 
         SearchRequest searchRequest=SearchRequest.builder().query(chatRequest.question()).topK(8).filterExpression(filter).build();
         List<Document> documents=vectorStore.similaritySearch(searchRequest);

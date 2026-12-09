@@ -23,9 +23,9 @@ import static kotlin.reflect.jvm.internal.impl.builtins.StandardNames.FqNames.ma
 @RequestMapping("/api/repos")
 @RequiredArgsConstructor
 public class RepoController {
-    private CurrentUser currentUser;
-    private RepoService repoService;
-    private IndexingService indexingService;
+    private final CurrentUser currentUser;
+    private final RepoService repoService;
+    private final IndexingService indexingService;
     @GetMapping
     public ResponseEntity<List<RepositoryResponse>> getAllRepos()
     {
