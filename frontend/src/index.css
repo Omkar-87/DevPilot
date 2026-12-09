@@ -1,0 +1,9 @@
+html { color-scheme: dark; }
+body {
+  margin: 0;
+  background: #060d12;
+  color: #e6f1f5;
+  font-family: Roboto, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+a { text-decoration: none; }

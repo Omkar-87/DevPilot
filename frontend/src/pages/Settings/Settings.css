@@ -1,0 +1,366 @@
+.pg-settings a{text-decoration:none}
+.pg-settings .nl:hover{color:#5eead4!important}
+.pg-settings .btn:hover{filter:brightness(1.12)}
+.pg-settings .ghost{transition:background .15s,border-color .15s}
+.pg-settings .ghost:hover{background:rgba(255,255,255,.08)!important;border-color:rgba(94,234,212,.45)!important}
+.pg-settings .danger:hover{background:rgba(251,146,60,.16)!important}
+.pg-settings a:focus-visible, .pg-settings button:focus-visible{outline:2px solid #5eead4;outline-offset:2px}
+@keyframes settings-ping{0%{transform:scale(.85);opacity:.6}100%{transform:scale(1.9);opacity:0}}
+@media (prefers-reduced-motion:reduce){
+.pg-settings *, .pg-settings *::before, .pg-settings *::after{animation:none!important;transition:none!important}
+}
+
+/* Static inline styles from the design, extracted to classes. The doubled page class keeps them
+   winning over the hover/helper rules above, exactly like inline styles did. */
+.pg-settings.pg-settings .u1{
+  position:relative;
+  overflow:hidden;
+  min-height:1050px;
+  background:#060d12;
+  color:#e6f1f5;
+  font-family:Roboto,system-ui,sans-serif;
+}
+.pg-settings.pg-settings .u2{
+  position:relative;
+  z-index:1;
+}
+.pg-settings.pg-settings .u3{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  padding:16px 32px;
+  max-width:1280px;
+  margin:0 auto;
+  box-sizing:border-box;
+}
+.pg-settings.pg-settings .u4{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  color:#f2fafc;
+  font:600 20px Poppins,sans-serif;
+}
+.pg-settings.pg-settings .u5{
+  width:34px;
+  height:34px;
+  border-radius:10px;
+  background:#14b8c8;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:#03151a;
+}
+.pg-settings.pg-settings .u6{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+}
+.pg-settings.pg-settings .u7{
+  padding:8px 14px;
+  border-radius:10px;
+  font:500 15px Roboto,sans-serif;
+  color:#9fb4be;
+}
+.pg-settings.pg-settings .u8{
+  padding:8px 14px;
+  border-radius:10px;
+  font:500 15px Roboto,sans-serif;
+  color:#5eead4;
+  background:rgba(20,184,200,.14);
+}
+.pg-settings.pg-settings .u9{
+  width:38px;
+  height:38px;
+  border-radius:50%;
+  background:linear-gradient(160deg,#14b8c8,#4f46e5);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:#fff;
+  font:600 13px Poppins,sans-serif;
+}
+.pg-settings.pg-settings .u10{
+  max-width:1280px;
+  margin:0 auto;
+  padding:8px 32px 72px;
+  box-sizing:border-box;
+}
+.pg-settings.pg-settings .u11{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:16px;
+  margin:24px 0 28px;
+}
+.pg-settings.pg-settings .u12{
+  margin:0;
+  font:600 36px/1.15 Poppins,sans-serif;
+  color:#f2fafc;
+}
+.pg-settings.pg-settings .u13{
+  margin:6px 0 0;
+  font:400 16px Roboto,sans-serif;
+  color:#9fb4be;
+}
+.pg-settings.pg-settings .u14{
+  padding:4px 10px;
+  border-radius:99px;
+  border:1px solid rgba(255,255,255,.16);
+  color:#9fb4be;
+  font:500 11px Roboto,sans-serif;
+}
+.pg-settings.pg-settings .u15{
+  display:flex;
+  flex-wrap:wrap;
+  gap:16px;
+  align-items:flex-start;
+}
+.pg-settings.pg-settings .u16{
+  flex:1 1 520px;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+}
+.pg-settings.pg-settings .u17{
+  padding:26px 28px;
+  border-radius:20px;
+  border:1px solid rgba(255,255,255,.09);
+  background:rgba(11,22,29,.82);
+}
+.pg-settings.pg-settings .u18{
+  margin:0 0 20px;
+  font:600 18px Poppins,sans-serif;
+  color:#f2fafc;
+}
+.pg-settings.pg-settings .u19{
+  display:flex;
+  align-items:center;
+  gap:22px;
+}
+.pg-settings.pg-settings .u20{
+  position:relative;
+  flex:none;
+  width:88px;
+  height:88px;
+  border-radius:50%;
+  background:linear-gradient(160deg,#14b8c8,#4f46e5);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:#fff;
+  font:600 30px Poppins,sans-serif;
+  box-shadow:0 0 0 4px rgba(20,184,200,.18);
+}
+.pg-settings.pg-settings .u21{
+  font:600 22px Poppins,sans-serif;
+  color:#f2fafc;
+}
+.pg-settings.pg-settings .u22{
+  margin-top:4px;
+  font:400 15px 'JetBrains Mono',monospace;
+  color:#5eead4;
+}
+.pg-settings.pg-settings .u23{
+  margin-top:8px;
+  font:400 13px Roboto,sans-serif;
+  color:#8fa5af;
+}
+.pg-settings.pg-settings .u24{
+  margin:0 0 18px;
+  font:600 18px Poppins,sans-serif;
+  color:#f2fafc;
+}
+.pg-settings.pg-settings .u25{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  padding:14px 16px;
+  border-radius:14px;
+  background:rgba(255,255,255,.04);
+  border:1px solid rgba(255,255,255,.09);
+}
+.pg-settings.pg-settings .u26{
+  flex:none;
+  width:42px;
+  height:42px;
+  border-radius:12px;
+  background:rgba(255,255,255,.07);
+  color:#e6f1f5;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.pg-settings.pg-settings .u27{
+  flex:1;
+}
+.pg-settings.pg-settings .u28{
+  font:600 15px Poppins,sans-serif;
+  color:#f2fafc;
+}
+.pg-settings.pg-settings .u29{
+  margin-top:2px;
+  font:400 13px 'JetBrains Mono',monospace;
+  color:#8fa5af;
+}
+.pg-settings.pg-settings .u30{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  padding:4px 12px;
+  border-radius:99px;
+  background:rgba(94,234,212,.12);
+  border:1px solid rgba(94,234,212,.32);
+  color:#5eead4;
+  font:500 12px Roboto,sans-serif;
+}
+.pg-settings.pg-settings .u31{
+  position:relative;
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:#5eead4;
+}
+.pg-settings.pg-settings .u32{
+  position:absolute;
+  inset:0;
+  border-radius:50%;
+  background:#5eead4;
+  animation:settings-ping 2s ease-out infinite;
+}
+.pg-settings.pg-settings .u33{
+  margin-top:18px;
+  font:500 12px Roboto,sans-serif;
+  color:#8fa5af;
+  text-transform:uppercase;
+  letter-spacing:.06em;
+}
+.pg-settings.pg-settings .u34{
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  margin-top:12px;
+}
+.pg-settings.pg-settings .u35{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  font:400 15px Roboto,sans-serif;
+  color:#d3e2e8;
+}
+.pg-settings.pg-settings .u36{
+  flex:none;
+  width:22px;
+  height:22px;
+  border-radius:50%;
+  background:rgba(94,234,212,.15);
+  color:#5eead4;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.pg-settings.pg-settings .u37{
+  flex:1 1 420px;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+}
+.pg-settings.pg-settings .u38{
+  display:flex;
+  flex-direction:column;
+}
+.pg-settings.pg-settings .u39{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:13px 0;
+  border-top:1px solid rgba(255,255,255,.07);
+}
+.pg-settings.pg-settings .u40{
+  font:400 14px Roboto,sans-serif;
+  color:#9fb4be;
+}
+.pg-settings.pg-settings .u41{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  font:500 14px Roboto,sans-serif;
+  color:#5eead4;
+}
+.pg-settings.pg-settings .u42{
+  width:8px;
+  height:8px;
+  border-radius:50%;
+  background:#5eead4;
+  box-shadow:0 0 8px #5eead4;
+}
+.pg-settings.pg-settings .u43{
+  font:400 14px 'JetBrains Mono',monospace;
+  color:#e6f1f5;
+}
+.pg-settings.pg-settings .u44{
+  font:400 14px Roboto,sans-serif;
+  color:#e6f1f5;
+}
+.pg-settings.pg-settings .u45{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+  padding-bottom:18px;
+}
+.pg-settings.pg-settings .u46{
+  font:400 15px Roboto,sans-serif;
+  color:#d3e2e8;
+}
+.pg-settings.pg-settings .u47{
+  display:flex;
+  gap:6px;
+}
+.pg-settings.pg-settings .u48{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding-top:18px;
+  border-top:1px solid rgba(255,255,255,.07);
+}
+.pg-settings.pg-settings .u49{
+  margin-top:16px;
+  padding:22px 28px;
+  border-radius:20px;
+  border:1px solid rgba(251,146,60,.30);
+  background:rgba(11,22,29,.82);
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+}
+.pg-settings.pg-settings .u50{
+  font:600 18px Poppins,sans-serif;
+  color:#f2fafc;
+}
+.pg-settings.pg-settings .u51{
+  margin-top:4px;
+  font:400 14px Roboto,sans-serif;
+  color:#9fb4be;
+}
+.pg-settings.pg-settings .u52{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  height:44px;
+  padding:0 22px;
+  border-radius:12px;
+  border:1px solid rgba(251,146,60,.5);
+  background:rgba(251,146,60,.08);
+  color:#fdba74;
+  font:500 15px Roboto,sans-serif;
+}
