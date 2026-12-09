@@ -3,29 +3,23 @@ package com.DevPilot.Controller;
 import com.DevPilot.DTO.IndexStatusReponse;
 import com.DevPilot.DTO.RepositoryResponse;
 import com.DevPilot.Entity.Repository;
-import com.DevPilot.IndexStatus;
-import com.DevPilot.Repository.RepoRepository;
 import com.DevPilot.Security.CurrentUser;
 import com.DevPilot.Service.IndexingService;
 import com.DevPilot.Service.RepoService;
-import kotlin.reflect.jvm.internal.impl.descriptors.Visibilities;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
 
-import static kotlin.reflect.jvm.internal.impl.builtins.StandardNames.FqNames.map;
-
 @RestController
 @RequestMapping("/api/repos")
 @RequiredArgsConstructor
 public class RepoController {
-    private CurrentUser currentUser;
-    private RepoService repoService;
-    private IndexingService indexingService;
+    private final CurrentUser currentUser;
+    private final RepoService repoService;
+    private final IndexingService indexingService;
     @GetMapping
     public ResponseEntity<List<RepositoryResponse>> getAllRepos()
     {

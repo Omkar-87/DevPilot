@@ -61,25 +61,34 @@ public class GitHubApiClient {
         return allRepos;
     }
 
-    public Map<String, Object> getRepoTree(String accessToken, String owner, String repo, String branch) {
+    public Map<String, Object> getRepoTree(String accessToken, String owner, String repo, String ref) {
         return client(accessToken).get()
-                .uri("/repos/{owner}/{repo}/git/trees/{branch}?recursive=1", owner, repo, branch)
+                .uri("/repos/{owner}/{repo}/git/trees/{ref}?recursive=1", owner, repo, ref)
                 .retrieve()
                 .body(MAP);
     }
 
-    public Map<String, Object> getFileContent(String accessToken, String owner, String repo, String path) {
+    public Map<String, Object> getFileContent(
+            String accessToken, String owner, String repo, String path, String ref) {
         return client(accessToken).get()
-                .uri("/repos/{owner}/{repo}/contents/{path}", owner, repo, path)
+                .uri("/repos/{owner}/{repo}/contents/{path}?ref={ref}", owner, repo, path, ref)
                 .retrieve()
                 .body(MAP);
     }
     public String getBranchHeadSha(String accessToken, String owner, String repo, String branch)
     {
-        Map<String,Object>response= client(accessToken).get().uri("/repos/{owner}/{repo}/git/trees/{branch}", owner, repo, branch).retrieve().body(MAP);
-        Map<String,Object>commit= (Map<String, Object>) response.get("commit");
-        return (String) commit.get("sha");
-
+        Map<String, Object> response = client(accessToken).get()
+                .uri("/repos/{owner}/{repo}/branches/{branch}", owner, repo, branch)
+                .retrieve()
+                .body(MAP);
+        if (response == null || !(response.get("commit") instanceof Map<?, ?> commit)) {
+            throw new IllegalStateException("GitHub branch response is missing its commit.");
+        }
+        Object sha = commit.get("sha");
+        if (!(sha instanceof String commitSha) || commitSha.isBlank()) {
+            throw new IllegalStateException("GitHub branch response is missing its commit SHA.");
+        }
+        return commitSha;
     }
     public Map<String, Object> compareCommits(String accessToken, String owner, String repo, String baseSha, String headSha) {
         return client(accessToken).get()

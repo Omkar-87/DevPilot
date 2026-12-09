@@ -14,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,8 +44,11 @@ public class IndexingService {
     private static final int VECTOR_BATCH_SIZE = 32;
     private static final int PROGRESS_UPDATE_EVERY_FILES = 5;
 
-    private final long maxFileBytes = 200000;
-    private final int incrementalDiffFileCap = 300;
+    @Value("${app.indexing.max-file-bytes:200000}")
+    private long maxFileBytes;
+
+    @Value("${app.indexing.incremental-diff-file-cap:300}")
+    private int incrementalDiffFileCap;
 
     @Transactional
     public Repository startIndexing(UUID repoId, UUID userID) {
@@ -73,7 +77,7 @@ public class IndexingService {
             Repository repository = repoRepository.findByIdAndUserId(repoId, userId)
                     .orElseThrow(() -> new NotFoundException("Repository not found: " + repoId));
 
-            User user = userService.requiredByid(userId);
+            User user = userService.requiredById(userId);
             String token = userService.decryptAccessToken(user);
 
             String currentSha = gitHubApiClient.getBranchHeadSha(
@@ -124,7 +128,7 @@ public class IndexingService {
                 token,
                 repository.getOwner(),
                 repository.getName(),
-                repository.getDefaultBranch()
+                currentSha
         );
 
         List<String> files = listIndexableFiles(treeResponse);
@@ -143,7 +147,8 @@ public class IndexingService {
                         token,
                         repository.getOwner(),
                         repository.getName(),
-                        filePath
+                        filePath,
+                        currentSha
                 );
 
                 String fileContent = decodeFileContent(fileResponse);
@@ -298,7 +303,7 @@ public class IndexingService {
         }
 
         Map<String, Object> fileResponse = gitHubApiClient.getFileContent(
-                token, repo.getOwner(), repo.getName(), path
+                token, repo.getOwner(), repo.getName(), path, commitSha
         );
 
         String content = decodeFileContent(fileResponse);

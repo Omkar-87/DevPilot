@@ -6,6 +6,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Component
 public class CodeChunker {
@@ -59,6 +61,9 @@ public class CodeChunker {
 
             int startLine = countLines(content, idx) + 1;
             int endLine = startLine + countLines(blockText, blockText.length());
+            if (blockText.endsWith("\n")) {
+                endLine--;
+            }
             searchFrom = idx + blockText.length();
 
             Map<String, Object> metadata = new HashMap<>();
@@ -128,7 +133,17 @@ public class CodeChunker {
     }
 
     private List<String> splitByBlankLines(String content) {
-        return Arrays.asList(content.split("\\n\\s*\\n"));
+        List<String> blocks = new ArrayList<>();
+        Matcher matcher = Pattern.compile("\\R[ \\t]*\\R").matcher(content);
+        int start = 0;
+        while (matcher.find()) {
+            blocks.add(content.substring(start, matcher.end()));
+            start = matcher.end();
+        }
+        if (start < content.length()) {
+            blocks.add(content.substring(start));
+        }
+        return blocks;
     }
 
     private List<String> splitByBraceblocks(String content) {

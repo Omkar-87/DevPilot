@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 public class AppUserPrincipal implements OAuth2User {
-   User user;
+   private final User user;
    private final Map<String, Object> attributes;
    private final List<GrantedAuthority> authorities;
 

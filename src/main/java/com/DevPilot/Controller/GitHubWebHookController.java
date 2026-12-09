@@ -34,7 +34,7 @@ public class GitHubWebHookController {
     private final RepoRepository repoRepository;
     private final IndexingService indexingService;
 
-    @Value("${app.github.webhook-secret}")
+    @Value("${app.github.webhook-secret:}")
     private String webhookSecret;
 
     @PostMapping("/github")
@@ -94,7 +94,7 @@ public class GitHubWebHookController {
 
     private boolean isValidSignature(String body, String signatureHeader) {
         try {
-            if (signatureHeader == null ||
+            if (webhookSecret == null || webhookSecret.isBlank() || signatureHeader == null ||
                     !signatureHeader.startsWith("sha256=")) {
                 return false;
             }

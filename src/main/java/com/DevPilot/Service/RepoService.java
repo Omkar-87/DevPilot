@@ -5,7 +5,6 @@ import com.DevPilot.DTO.RepositoryResponse;
 import com.DevPilot.Entity.Repository;
 import com.DevPilot.Entity.User;
 import com.DevPilot.Exceptions.NotFoundException;
-import com.DevPilot.IndexStatus;
 import com.DevPilot.Repository.RepoRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -22,14 +21,19 @@ public class RepoService {
     @Transactional
     public List<RepositoryResponse> syncRepo(UUID userId)
     {
-        User user=userService.requiredByid(userId);
+        User user=userService.requiredById(userId);
         String token=userService.decryptAccessToken(user);
         List<Map<String,Object>>allRepo=gitHubApiClient.listUserRepos(token);
         List<Repository>saved=new ArrayList<>();
         for(Map<String,Object>remote:allRepo)
         {
-            Long ghRepoId= (Long) remote.get("id");
-            Repository repo= (Repository) repoRepository.findByUserIdAndGhRepoId(userId,ghRepoId).orElse(new Repository());
+            Object remoteId = remote.get("id");
+            if (!(remoteId instanceof Number ghRepoIdValue)) {
+                throw new IllegalStateException("GitHub repository response is missing a numeric id.");
+            }
+            Long ghRepoId = ghRepoIdValue.longValue();
+            Repository repo = repoRepository.findByUserIdAndGhRepoId(userId, ghRepoId)
+                    .orElseGet(Repository::new);
             String fullName = (String) remote.get("full_name");
             String name = (String) remote.get("name");
             String owner = extractOwnerLogin(remote, fullName, user.getGitHubusername());
@@ -98,11 +102,10 @@ public class RepoService {
     }
     public List<RepositoryResponse> fetchRepos(UUID userId)
     {
-       return repoRepository.findByUserIdByFullNameAsc(userId).stream().map(this::toResponse).toList();
+       return repoRepository.findByUserIdOrderByFullNameAsc(userId).stream().map(this::toResponse).toList();
     }
-    public IndexStatusReponse findStatus(UUID userId,UUID Id)
-    {
-        Repository repo=(Repository) repoRepository.findByUserIdAndGhRepoId(userId,Id).orElse(new Repository());
+    public IndexStatusReponse findStatus(UUID userId, UUID repoId) {
+        Repository repo = requireOwned(repoId, userId);
         return new IndexStatusReponse(repo.getId(),
                 repo.getIndexStatus(),
                 repo.getFilesTotal(),

@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/ai")
+@RequestMapping("/api")
 public class AuthController {
     private final CurrentUser currentUser;
 
@@ -19,11 +19,12 @@ public class AuthController {
         this.currentUser = currentUser;
     }
 
+    @GetMapping("/auth/login")
     public ResponseEntity<Map<String,String>> loginUrl()
     {
         return ResponseEntity.ok(Map.of("url","/oauth2/authorization/github"));
     }
-    @GetMapping("/me")
+    @GetMapping("/ai/me")
     public ResponseEntity<UserResponse> me() {
         User user = currentUser.get();
         UserResponse response = new UserResponse(
