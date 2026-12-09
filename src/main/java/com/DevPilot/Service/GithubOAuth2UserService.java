@@ -2,6 +2,7 @@ package com.DevPilot.Service;
 
 import com.DevPilot.Entity.User;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
@@ -13,11 +14,10 @@ import java.util.Set;
 
 @Service
 public class GithubOAuth2UserService implements OAuth2UserService<OAuth2UserRequest,OAuth2User> {
-    private  final UserService userService;
+    @Autowired
+    UserService userService;
 
-    public GithubOAuth2UserService() {
-        userService = null;
-    }
+
     private final DefaultOAuth2UserService delegate=new DefaultOAuth2UserService();
 
     @Override

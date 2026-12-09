@@ -1,7 +1,9 @@
 package com.DevPilot.Service;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
 
+@Component
 public class GithubLimiter {
     @Value("${app.github.rate-limit-delay-ms:50}")
     private long delayMs;

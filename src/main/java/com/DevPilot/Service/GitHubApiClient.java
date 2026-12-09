@@ -76,7 +76,7 @@ public class GitHubApiClient {
     }
     public String getBranchHeadSha(String accessToken, String owner, String repo, String branch)
     {
-        Map<String,Object>response= client(accessToken).get().uri("/repos/{owner}/{repo}/git/trees/{branch}?recursive=1", owner, repo, branch).retrieve().body(MAP);
+        Map<String,Object>response= client(accessToken).get().uri("/repos/{owner}/{repo}/git/trees/{branch}", owner, repo, branch).retrieve().body(MAP);
         Map<String,Object>commit= (Map<String, Object>) response.get("commit");
         return (String) commit.get("sha");
 

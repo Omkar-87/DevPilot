@@ -1,7 +1,9 @@
 package com.DevPilot.Service;
 
-import java.util.Set;
+import org.springframework.stereotype.Component;
 
+import java.util.Set;
+@Component
 public class CodeFileFilter {
     private static final Set<String> SKIP_DIR_PARTS = Set.of(
             "node_modules", ".git", "dist", "build", "target", ".next",

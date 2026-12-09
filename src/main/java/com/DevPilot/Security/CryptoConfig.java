@@ -10,7 +10,7 @@ import org.springframework.security.crypto.encrypt.TextEncryptor;
 public class CryptoConfig {
     @Value("${app.crypto.token-encryptor-password}")
     private String password;
-    @Value("$(app.cryto.token-encryptor-salt)")
+    @Value("${app.crypto.token-encryptor-salt}")
     private String salt;
 
     @Bean

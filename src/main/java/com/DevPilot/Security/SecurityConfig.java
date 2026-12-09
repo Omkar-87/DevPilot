@@ -40,6 +40,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/login", "/api/auth/logout").permitAll()
+                        .requestMatchers("/api/**").authenticated().requestMatchers("/api/webhooks/**").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll()
                 )
@@ -49,7 +50,6 @@ public class SecurityConfig {
                 .oauth2Login(oauth2 -> oauth2
                         .userInfoEndpoint(userInfo -> userInfo.userService(githubOAuth2UserService))
                         .successHandler((request, response, authentication) -> {
-                            // Redirect successfully logged-in user back to the Next.js Callback Router
                             response.sendRedirect(frontEndUrl + "/auth/callback");
                         })
                         .failureHandler((request, response, exception) -> {

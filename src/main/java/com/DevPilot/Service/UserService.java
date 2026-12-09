@@ -5,6 +5,7 @@ import com.DevPilot.Repository.UserRepository;
 import com.DevPilot.Security.CryptoConfig;
 import jakarta.transaction.Transactional;
 import org.springframework.security.crypto.encrypt.TextEncryptor;
+import org.springframework.stereotype.Service;
 
 import java.util.Map;
 import java.util.Optional;
@@ -12,7 +13,7 @@ import java.util.UUID;
 
 import static net.minidev.asm.DefaultConverter.convertToChar;
 import static net.minidev.asm.DefaultConverter.convertToLong;
-
+@Service
 public class UserService {
     UserRepository userRepo;
     TextEncryptor textEncryptor;

@@ -4,9 +4,9 @@ import com.DevPilot.DTO.IndexStatusReponse;
 import com.DevPilot.DTO.RepositoryResponse;
 import com.DevPilot.Entity.Repository;
 import com.DevPilot.Entity.User;
+import com.DevPilot.Exceptions.NotFoundException;
 import com.DevPilot.IndexStatus;
 import com.DevPilot.Repository.RepoRepository;
-import com.openai.errors.NotFoundException;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -16,9 +16,9 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class RepoService {
-    private UserService userService;
-    private RepoRepository repoRepository;
-    private GitHubApiClient gitHubApiClient;
+    private final UserService userService;
+    private  final RepoRepository repoRepository;
+    private  final GitHubApiClient gitHubApiClient;
     @Transactional
     public List<RepositoryResponse> syncRepo(UUID userId)
     {
