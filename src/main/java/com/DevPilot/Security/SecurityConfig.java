@@ -1,4 +1,3 @@
-
 package com.DevPilot.Security;
 
 import com.DevPilot.Service.GithubOAuth2UserService;
@@ -33,63 +32,57 @@ public class SecurityConfig {
     @Value("${app.allowed-origins}")
     private String allowedOrigins;
 
+    @Value("${app.security.cookie-secure:false}")
+    private boolean secureCookies;
+
+    @Value("${app.security.csrf-cookie-same-site:Lax}")
+    private String csrfCookieSameSite;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        CookieCsrfTokenRepository csrfRepository =
+                CookieCsrfTokenRepository.withHttpOnlyFalse();
+        csrfRepository.setCookieCustomizer(cookie -> cookie
+                .sameSite(csrfCookieSameSite)
+                .secure(secureCookies));
 
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-
-                .csrf(csrf -> csrf
-                        .csrfTokenRepository(
-                                CookieCsrfTokenRepository.withHttpOnlyFalse()
-                        )
-                )
-
+                .csrf(csrf -> csrf.csrfTokenRepository(csrfRepository))
                 .sessionManagement(session -> session
-                        .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
-                )
-
+                        .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/webhooks/**").permitAll()
-                        .requestMatchers("/api/auth/login", "/api/auth/logout").permitAll()
+                        .requestMatchers(
+                                "/api/auth/login",
+                                "/api/auth/csrf",
+                                "/api/auth/logout"
+                        ).permitAll()
                         .requestMatchers("/api/**").authenticated()
-                        .anyRequest().permitAll()
-                )
-
+                        .anyRequest().permitAll())
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(
-                                new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)
-                        )
-                )
-
+                                new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .oauth2Login(oauth2 -> oauth2
                         .userInfoEndpoint(userInfo ->
-                                userInfo.userService(githubOAuth2UserService)
-                        )
+                                userInfo.userService(githubOAuth2UserService))
                         .successHandler((request, response, authentication) ->
-                                response.sendRedirect(frontEndUrl + "/auth/callback")
-                        )
+                                response.sendRedirect(frontendOrigin() + "/auth/callback"))
                         .failureHandler((request, response, exception) ->
-                                response.sendRedirect(frontEndUrl + "/login?error=oauth_failed")
-                        )
-                )
-
+                                response.sendRedirect(frontendOrigin() + "/login?error=oauth_failed")))
                 .logout(logout -> logout
                         .logoutUrl("/api/auth/logout")
                         .logoutSuccessHandler((request, response, authentication) ->
-                                response.setStatus(HttpStatus.OK.value())
-                        )
+                                response.setStatus(HttpStatus.OK.value()))
                         .invalidateHttpSession(true)
                         .clearAuthentication(true)
-                        .deleteCookies("devpilot_session")
-                );
+                        .deleteCookies("devpilot_session"));
 
         return http.build();
     }
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
-
         CorsConfiguration config = new CorsConfiguration();
 
         List<String> origins = Arrays.stream(allowedOrigins.split(","))
@@ -98,22 +91,20 @@ public class SecurityConfig {
                 .toList();
 
         config.setAllowedOrigins(origins);
-
         config.setAllowedMethods(
-                Arrays.asList("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS")
-        );
-
+                Arrays.asList("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         config.setAllowedHeaders(
-                Arrays.asList("Authorization", "Cache-Control", "Content-Type", "X-XSRF-TOKEN")
-        );
-
+                Arrays.asList("Authorization", "Cache-Control", "Content-Type",
+                        "Accept", "X-XSRF-TOKEN"));
         config.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source =
                 new UrlBasedCorsConfigurationSource();
-
         source.registerCorsConfiguration("/**", config);
-
         return source;
+    }
+
+    private String frontendOrigin() {
+        return frontEndUrl.replaceAll("/+$", "");
     }
 }
