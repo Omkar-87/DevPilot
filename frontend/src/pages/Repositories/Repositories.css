@@ -1,0 +1,434 @@
+.pg-repositories a{text-decoration:none}
+.pg-repositories .nl:hover{color:#5eead4!important}
+.pg-repositories .btn:hover{filter:brightness(1.12)}
+.pg-repositories .ghost{transition:background .15s,border-color .15s}
+.pg-repositories .ghost:hover{background:rgba(255,255,255,.08)!important;border-color:rgba(94,234,212,.45)!important}
+.pg-repositories .card{transition:transform .2s,box-shadow .2s}
+.pg-repositories .card:hover{transform:translateY(-3px);box-shadow:0 14px 34px rgba(0,0,0,.45)}
+.pg-repositories input::placeholder{color:#7f95a0}
+.pg-repositories a:focus-visible, .pg-repositories button:focus-visible, .pg-repositories input:focus-visible{outline:2px solid #5eead4;outline-offset:2px}
+@keyframes repositories-spin{to{transform:rotate(360deg)}}
+@keyframes repositories-stripes{to{background-position:28px 0}}
+@keyframes repositories-sweep{from{background-position:200% 0}to{background-position:-200% 0}}
+@keyframes repositories-glowIndigo{0%,100%{box-shadow:0 0 0 0 rgba(129,140,248,0)}50%{box-shadow:0 0 26px 0 rgba(129,140,248,.30)}}
+@keyframes repositories-glowTeal{0%,100%{box-shadow:0 0 0 0 rgba(94,234,212,0)}50%{box-shadow:0 0 18px 0 rgba(94,234,212,.12)}}
+@keyframes repositories-warn{0%,100%{opacity:1}50%{opacity:.45}}
+@keyframes repositories-warnGlow{0%,100%{box-shadow:0 0 0 0 rgba(251,146,60,0)}50%{box-shadow:0 0 22px 0 rgba(251,146,60,.22)}}
+@keyframes repositories-ping{0%{transform:scale(.8);opacity:.7}100%{transform:scale(2.2);opacity:0}}
+@media (prefers-reduced-motion:reduce){
+.pg-repositories *, .pg-repositories *::before, .pg-repositories *::after{animation:none!important;transition:none!important}
+}
+
+/* Static inline styles from the design, extracted to classes. The doubled page class keeps them
+   winning over the hover/helper rules above, exactly like inline styles did. */
+.pg-repositories.pg-repositories .u1{
+  position:relative;
+  min-height:1300px;
+  background:#060d12;
+  color:#e6f1f5;
+  font-family:Roboto,system-ui,sans-serif;
+}
+.pg-repositories.pg-repositories .u2{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  padding:16px 32px;
+  max-width:1280px;
+  margin:0 auto;
+  box-sizing:border-box;
+}
+.pg-repositories.pg-repositories .u3{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  color:#f2fafc;
+  font:600 20px Poppins,sans-serif;
+}
+.pg-repositories.pg-repositories .u4{
+  width:34px;
+  height:34px;
+  border-radius:10px;
+  background:#14b8c8;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:#03151a;
+}
+.pg-repositories.pg-repositories .u5{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+}
+.pg-repositories.pg-repositories .u6{
+  padding:8px 14px;
+  border-radius:10px;
+  font:500 15px Roboto,sans-serif;
+  color:#9fb4be;
+}
+.pg-repositories.pg-repositories .u7{
+  padding:8px 14px;
+  border-radius:10px;
+  font:500 15px Roboto,sans-serif;
+  color:#5eead4;
+  background:rgba(20,184,200,.14);
+}
+.pg-repositories.pg-repositories .u8{
+  width:38px;
+  height:38px;
+  border-radius:50%;
+  background:linear-gradient(160deg,#14b8c8,#4f46e5);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:#fff;
+  font:600 13px Poppins,sans-serif;
+}
+.pg-repositories.pg-repositories .u9{
+  max-width:1280px;
+  margin:0 auto;
+  padding:8px 32px 72px;
+  box-sizing:border-box;
+}
+.pg-repositories.pg-repositories .u10{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:16px;
+  margin:24px 0 22px;
+}
+.pg-repositories.pg-repositories .u11{
+  margin:0;
+  font:600 36px/1.15 Poppins,sans-serif;
+  color:#f2fafc;
+}
+.pg-repositories.pg-repositories .u12{
+  margin:6px 0 0;
+  font:400 15px Roboto,sans-serif;
+  color:#9fb4be;
+}
+.pg-repositories.pg-repositories .u13{
+  padding:4px 10px;
+  border-radius:99px;
+  border:1px solid rgba(255,255,255,.16);
+  color:#9fb4be;
+  font:500 11px Roboto,sans-serif;
+}
+.pg-repositories.pg-repositories .u14{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px 16px;
+  margin-bottom:16px;
+}
+.pg-repositories.pg-repositories .u15{
+  position:relative;
+  flex:1 1 320px;
+  max-width:560px;
+  display:block;
+}
+.pg-repositories.pg-repositories .u16{
+  position:absolute;
+  clip:rect(0 0 0 0);
+  width:1px;
+  height:1px;
+  overflow:hidden;
+}
+.pg-repositories.pg-repositories .u17{
+  position:absolute;
+  left:14px;
+  top:13px;
+}
+.pg-repositories.pg-repositories .u18{
+  box-sizing:border-box;
+  width:100%;
+  height:42px;
+  padding:0 14px 0 40px;
+  border-radius:11px;
+  border:1px solid rgba(255,255,255,.12);
+  background:rgba(11,22,29,.9);
+  color:#f2fafc;
+  font:400 14px Roboto,sans-serif;
+}
+.pg-repositories.pg-repositories .u19{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  height:42px;
+  padding:0 18px;
+  border-radius:11px;
+  border:1px solid rgba(255,255,255,.14);
+  background:rgba(11,22,29,.9);
+  color:#e6f1f5;
+  font:500 14px Roboto,sans-serif;
+  cursor:pointer;
+}
+.pg-repositories.pg-repositories .u20{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px 24px;
+  margin-bottom:20px;
+}
+.pg-repositories.pg-repositories .u21{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.pg-repositories.pg-repositories .u22{
+  font:500 12px Roboto,sans-serif;
+  color:#8fa5af;
+  margin-right:4px;
+}
+.pg-repositories.pg-repositories .u23{
+  opacity:.65;
+}
+.pg-repositories.pg-repositories .u24{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(340px,1fr));
+  gap:16px;
+}
+.pg-repositories.pg-repositories .u25{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+}
+.pg-repositories.pg-repositories .u26{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-width:0;
+}
+.pg-repositories.pg-repositories .u27{
+  min-width:0;
+}
+.pg-repositories.pg-repositories .u28{
+  font:400 12px 'JetBrains Mono',monospace;
+  color:#8fa5af;
+}
+.pg-repositories.pg-repositories .u29{
+  display:block;
+  margin-top:1px;
+  color:#f2fafc;
+  font:600 17px Poppins,sans-serif;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.pg-repositories.pg-repositories .u30{
+  position:relative;
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:#5eead4;
+}
+.pg-repositories.pg-repositories .u31{
+  position:absolute;
+  inset:0;
+  border-radius:50%;
+  background:#5eead4;
+  animation:repositories-ping 2.2s ease-out infinite;
+}
+.pg-repositories.pg-repositories .u32{
+  width:10px;
+  height:10px;
+  border-radius:50%;
+  border:2px solid rgba(165,180,252,.35);
+  border-top-color:#a5b4fc;
+  animation:repositories-spin .9s linear infinite;
+}
+.pg-repositories.pg-repositories .u33{
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  border:1.5px solid #c3d3da;
+  box-sizing:border-box;
+}
+.pg-repositories.pg-repositories .u34{
+  animation:repositories-warn 1.4s ease-in-out infinite;
+}
+.pg-repositories.pg-repositories .u35{
+  margin:0;
+  font:400 14px/1.5 Roboto,sans-serif;
+  color:#b6cad3;
+  min-height:42px;
+}
+.pg-repositories.pg-repositories .u36{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+}
+.pg-repositories.pg-repositories .u37{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:4px 10px;
+  border-radius:8px;
+  background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.09);
+  font:400 12px 'JetBrains Mono',monospace;
+  color:#c5d6dd;
+}
+.pg-repositories.pg-repositories .u38{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:4px 10px;
+  border-radius:8px;
+  background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.09);
+  font:500 12px Roboto,sans-serif;
+  color:#e6f1f5;
+}
+.pg-repositories.pg-repositories .u39{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:4px 10px;
+  border-radius:8px;
+  background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.09);
+  font:400 12px Roboto,sans-serif;
+  color:#b6cad3;
+}
+.pg-repositories.pg-repositories .u40{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  font:400 12px Roboto,sans-serif;
+}
+.pg-repositories.pg-repositories .u41{
+  height:6px;
+  margin-top:7px;
+  border-radius:99px;
+  background:rgba(255,255,255,.08);
+  overflow:hidden;
+}
+.pg-repositories.pg-repositories .u42{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding-top:14px;
+  border-top:1px solid rgba(255,255,255,.08);
+  margin-top:auto;
+}
+.pg-repositories.pg-repositories .u43{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  color:#9fb4be;
+  font:400 13px Roboto,sans-serif;
+}
+.pg-repositories.pg-repositories .u44{
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.pg-repositories.pg-repositories .u45{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  height:34px;
+  padding:0 13px;
+  border-radius:9px;
+  border:1px solid rgba(255,255,255,.16);
+  background:rgba(255,255,255,.04);
+  color:#e6f1f5;
+  font:500 13px Roboto,sans-serif;
+}
+.pg-repositories.pg-repositories .u46{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  height:34px;
+  padding:0 14px;
+  border-radius:9px;
+  background:#14b8c8;
+  color:#03151a;
+  font:500 13px Roboto,sans-serif;
+}
+.pg-repositories.pg-repositories .u47{
+  display:flex;
+  align-items:center;
+  height:34px;
+  padding:0 14px;
+  border-radius:9px;
+  border:1px solid rgba(129,140,248,.45);
+  background:rgba(129,140,248,.10);
+  color:#c7d0ff;
+  font:500 13px Roboto,sans-serif;
+}
+.pg-repositories.pg-repositories .u48{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  height:34px;
+  padding:0 14px;
+  border:0;
+  border-radius:9px;
+  background:#14b8c8;
+  color:#03151a;
+  font:500 13px Roboto,sans-serif;
+  cursor:pointer;
+}
+.pg-repositories.pg-repositories .u49{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  height:34px;
+  padding:0 14px;
+  border:0;
+  border-radius:9px;
+  background:#fb923c;
+  color:#1a0d03;
+  font:500 13px Roboto,sans-serif;
+  cursor:pointer;
+}
+.pg-repositories.pg-repositories .u50{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:14px;
+  padding:64px 24px;
+  border-radius:18px;
+  border:1px dashed rgba(255,255,255,.16);
+  text-align:center;
+}
+.pg-repositories.pg-repositories .u51{
+  width:56px;
+  height:56px;
+  border-radius:16px;
+  background:rgba(20,184,200,.12);
+  color:#5eead4;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.pg-repositories.pg-repositories .u52{
+  font:600 18px Poppins,sans-serif;
+  color:#f2fafc;
+}
+.pg-repositories.pg-repositories .u53{
+  height:38px;
+  padding:0 18px;
+  border-radius:10px;
+  border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.04);
+  color:#e6f1f5;
+  font:500 14px Roboto,sans-serif;
+  cursor:pointer;
+}
+.pg-repositories.pg-repositories .u54{
+  margin:18px 4px 0;
+  font:400 13px Roboto,sans-serif;
+  color:#8fa5af;
+}

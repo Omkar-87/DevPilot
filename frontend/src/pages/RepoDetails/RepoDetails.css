@@ -1,0 +1,427 @@
+.pg-repodetails a{text-decoration:none}
+.pg-repodetails .nl:hover{color:#5eead4!important}
+.pg-repodetails .btn:hover{filter:brightness(1.12)}
+.pg-repodetails .ghost{transition:background .15s,border-color .15s}
+.pg-repodetails .ghost:hover{background:rgba(255,255,255,.08)!important;border-color:rgba(94,234,212,.45)!important}
+.pg-repodetails a:focus-visible, .pg-repodetails button:focus-visible{outline:2px solid #5eead4;outline-offset:2px}
+@keyframes repodetails-spin{to{transform:rotate(360deg)}}
+@keyframes repodetails-ping{0%{transform:scale(.85);opacity:.6}100%{transform:scale(1.7);opacity:0}}
+@keyframes repodetails-stripes{to{background-position:28px 0}}
+@keyframes repodetails-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media(max-width:900px){
+.pg-repodetails .hide-s{display:none!important}
+}
+@media (prefers-reduced-motion:reduce){
+.pg-repodetails *, .pg-repodetails *::before, .pg-repodetails *::after{animation:none!important;transition:none!important}
+}
+
+/* Static inline styles from the design, extracted to classes. The doubled page class keeps them
+   winning over the hover/helper rules above, exactly like inline styles did. */
+.pg-repodetails.pg-repodetails .u1{
+  position:relative;
+  overflow:hidden;
+  min-height:1280px;
+  background:#060d12;
+  color:#e6f1f5;
+  font-family:Roboto,system-ui,sans-serif;
+}
+.pg-repodetails.pg-repodetails .u2{
+  position:relative;
+  z-index:1;
+}
+.pg-repodetails.pg-repodetails .u3{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  padding:16px 32px;
+  max-width:1280px;
+  margin:0 auto;
+  box-sizing:border-box;
+}
+.pg-repodetails.pg-repodetails .u4{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  color:#f2fafc;
+  font:600 20px Poppins,sans-serif;
+}
+.pg-repodetails.pg-repodetails .u5{
+  width:34px;
+  height:34px;
+  border-radius:10px;
+  background:#14b8c8;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:#03151a;
+}
+.pg-repodetails.pg-repodetails .u6{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+}
+.pg-repodetails.pg-repodetails .u7{
+  padding:8px 14px;
+  border-radius:10px;
+  font:500 15px Roboto,sans-serif;
+  color:#9fb4be;
+}
+.pg-repodetails.pg-repodetails .u8{
+  padding:8px 14px;
+  border-radius:10px;
+  font:500 15px Roboto,sans-serif;
+  color:#5eead4;
+  background:rgba(20,184,200,.14);
+}
+.pg-repodetails.pg-repodetails .u9{
+  width:38px;
+  height:38px;
+  border-radius:50%;
+  background:linear-gradient(160deg,#14b8c8,#4f46e5);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:#fff;
+  font:600 13px Poppins,sans-serif;
+}
+.pg-repodetails.pg-repodetails .u10{
+  max-width:1280px;
+  margin:0 auto;
+  padding:8px 32px 72px;
+  box-sizing:border-box;
+}
+.pg-repodetails.pg-repodetails .u11{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin:20px 0 18px;
+}
+.pg-repodetails.pg-repodetails .u12{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font:400 14px Roboto,sans-serif;
+  color:#8fa5af;
+}
+.pg-repodetails.pg-repodetails .u13{
+  color:#9fb4be;
+}
+.pg-repodetails.pg-repodetails .u14{
+  color:#e6f1f5;
+}
+.pg-repodetails.pg-repodetails .u15{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.pg-repodetails.pg-repodetails .u16{
+  font:500 12px Roboto,sans-serif;
+  color:#8fa5af;
+  text-transform:uppercase;
+  letter-spacing:.06em;
+}
+.pg-repodetails.pg-repodetails .u17{
+  padding:26px 28px;
+  border-radius:20px;
+  border:1px solid rgba(255,255,255,.09);
+  background:rgba(11,22,29,.82);
+  display:flex;
+  flex-wrap:wrap;
+  gap:22px;
+  align-items:flex-start;
+  justify-content:space-between;
+}
+.pg-repodetails.pg-repodetails .u18{
+  flex:1 1 460px;
+  min-width:0;
+  display:flex;
+  gap:18px;
+}
+.pg-repodetails.pg-repodetails .u19{
+  flex:none;
+  width:60px;
+  height:60px;
+  border-radius:18px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:rgba(20,184,200,.14);
+  color:#5eead4;
+  font:600 26px Poppins,sans-serif;
+}
+.pg-repodetails.pg-repodetails .u20{
+  min-width:0;
+}
+.pg-repodetails.pg-repodetails .u21{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:12px;
+}
+.pg-repodetails.pg-repodetails .u22{
+  margin:0;
+  font:600 30px/1.15 Poppins,sans-serif;
+  color:#f2fafc;
+}
+.pg-repodetails.pg-repodetails .u23{
+  color:#8fa5af;
+  font-weight:500;
+}
+.pg-repodetails.pg-repodetails .u24{
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:#5eead4;
+}
+.pg-repodetails.pg-repodetails .u25{
+  width:11px;
+  height:11px;
+  border-radius:50%;
+  border:2px solid rgba(165,180,252,.35);
+  border-top-color:#a5b4fc;
+  animation:repodetails-spin .9s linear infinite;
+}
+.pg-repodetails.pg-repodetails .u26{
+  margin:10px 0 0;
+  font:400 16px/1.5 Roboto,sans-serif;
+  color:#b6cad3;
+}
+.pg-repodetails.pg-repodetails .u27{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  margin-top:16px;
+}
+.pg-repodetails.pg-repodetails .u28{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  padding:6px 12px;
+  border-radius:10px;
+  background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.10);
+  font:400 13px 'JetBrains Mono',monospace;
+  color:#d3e2e8;
+}
+.pg-repodetails.pg-repodetails .u29{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  padding:6px 12px;
+  border-radius:10px;
+  background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.10);
+  font:400 13px Roboto,sans-serif;
+  color:#d3e2e8;
+}
+.pg-repodetails.pg-repodetails .u30{
+  width:9px;
+  height:9px;
+  border-radius:50%;
+  background:#e8a05c;
+}
+.pg-repodetails.pg-repodetails .u31{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+}
+.pg-repodetails.pg-repodetails .u32{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  height:44px;
+  padding:0 18px;
+  border-radius:12px;
+  border:1px solid rgba(94,234,212,.45);
+  background:rgba(20,184,200,.10);
+  color:#5eead4;
+  font:500 15px Roboto,sans-serif;
+}
+.pg-repodetails.pg-repodetails .u33{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  height:44px;
+  padding:0 18px;
+  border-radius:12px;
+  border:1px dashed rgba(255,255,255,.16);
+  color:#8fa5af;
+  font:500 15px Roboto,sans-serif;
+}
+.pg-repodetails.pg-repodetails .u34{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  height:44px;
+  padding:0 18px;
+  border-radius:12px;
+  border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.04);
+  color:#e6f1f5;
+  font:500 15px Roboto,sans-serif;
+}
+.pg-repodetails.pg-repodetails .u35{
+  display:flex;
+  flex-wrap:wrap;
+  gap:16px;
+  margin-top:16px;
+}
+.pg-repodetails.pg-repodetails .u36{
+  flex:1 1 220px;
+  padding:20px 22px;
+  border-radius:18px;
+  border:1px solid rgba(255,255,255,.09);
+  background:rgba(11,22,29,.82);
+}
+.pg-repodetails.pg-repodetails .u37{
+  font:400 13px Roboto,sans-serif;
+  color:#9fb4be;
+}
+.pg-repodetails.pg-repodetails .u38{
+  margin-top:8px;
+  font:700 32px/1 Poppins,sans-serif;
+  color:#f2fafc;
+}
+.pg-repodetails.pg-repodetails .u39{
+  font:500 16px Roboto,sans-serif;
+  color:#8fa5af;
+}
+.pg-repodetails.pg-repodetails .u40{
+  margin-top:12px;
+  font:500 17px/1.2 'JetBrains Mono',monospace;
+  color:#f2fafc;
+}
+.pg-repodetails.pg-repodetails .u41{
+  margin-top:16px;
+  padding:24px 28px 28px;
+  border-radius:20px;
+  border:1px solid rgba(255,255,255,.09);
+  background:rgba(11,22,29,.82);
+}
+.pg-repodetails.pg-repodetails .u42{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:14px;
+}
+.pg-repodetails.pg-repodetails .u43{
+  margin:0;
+  font:600 18px Poppins,sans-serif;
+  color:#f2fafc;
+}
+.pg-repodetails.pg-repodetails .u44{
+  height:12px;
+  border-radius:99px;
+  background:rgba(255,255,255,.08);
+  overflow:hidden;
+}
+.pg-repodetails.pg-repodetails .u45{
+  display:flex;
+  align-items:flex-start;
+  margin-top:30px;
+}
+.pg-repodetails.pg-repodetails .u46{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:10px;
+  width:96px;
+}
+.pg-repodetails.pg-repodetails .u47{
+  margin-top:16px;
+  padding:22px 28px;
+  border-radius:20px;
+  border:1px solid rgba(251,146,60,.4);
+  background:linear-gradient(135deg, rgba(251,146,60,.10), rgba(11,22,29,.85) 55%);
+  display:flex;
+  flex-wrap:wrap;
+  gap:20px;
+  align-items:flex-start;
+  justify-content:space-between;
+}
+.pg-repodetails.pg-repodetails .u48{
+  flex:1 1 440px;
+  min-width:0;
+}
+.pg-repodetails.pg-repodetails .u49{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-bottom:12px;
+  font:600 17px Poppins,sans-serif;
+  color:#fdba74;
+}
+.pg-repodetails.pg-repodetails .u50{
+  padding:14px 16px;
+  border-radius:12px;
+  background:rgba(0,0,0,.35);
+  border:1px solid rgba(255,255,255,.08);
+  font:400 13px/1.7 'JetBrains Mono',monospace;
+  color:#e6c6a6;
+  white-space:pre-wrap;
+}
+.pg-repodetails.pg-repodetails .u51{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  height:44px;
+  padding:0 22px;
+  border:0;
+  border-radius:12px;
+  background:#fb923c;
+  color:#1a0d03;
+  font:500 15px Roboto,sans-serif;
+  cursor:pointer;
+}
+.pg-repodetails.pg-repodetails .u52{
+  margin-top:16px;
+  padding:22px 28px;
+  border-radius:20px;
+  border:1px solid rgba(94,234,212,.35);
+  background:linear-gradient(135deg, rgba(20,184,200,.16), rgba(11,22,29,.85) 60%);
+  display:flex;
+  flex-wrap:wrap;
+  gap:16px;
+  align-items:center;
+  justify-content:space-between;
+}
+.pg-repodetails.pg-repodetails .u53{
+  display:flex;
+  align-items:center;
+  gap:14px;
+}
+.pg-repodetails.pg-repodetails .u54{
+  width:44px;
+  height:44px;
+  border-radius:50%;
+  background:#14b8c8;
+  color:#03151a;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.pg-repodetails.pg-repodetails .u55{
+  font:600 18px Poppins,sans-serif;
+  color:#f2fafc;
+}
+.pg-repodetails.pg-repodetails .u56{
+  margin-top:2px;
+  font:400 14px Roboto,sans-serif;
+  color:#9fb4be;
+}
+.pg-repodetails.pg-repodetails .u57{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  height:44px;
+  padding:0 22px;
+  border-radius:12px;
+  background:#14b8c8;
+  color:#03151a;
+  font:500 15px Roboto,sans-serif;
+}
