@@ -28,7 +28,7 @@ public class GithubOAuth2UserService implements OAuth2UserService<OAuth2UserRequ
         String rawAccessToken=userRequest.getAccessToken().getTokenValue();
         Set<String> scopes=userRequest.getAccessToken().getScopes();
         String scopeString=String.join(",",scopes);
-        User user=userService.upsertFromGithub(oAuth2User.getAttributes(),rawAccessToken,scopes);
+        User user=userService.upsertFromGithub(oAuth2User.getAttributes(),rawAccessToken,scopeString);
 
         return new AppUserPrincipal(user,oAuth2User.getAttributes());
     }

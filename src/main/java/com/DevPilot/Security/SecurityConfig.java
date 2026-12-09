@@ -81,7 +81,7 @@ public class SecurityConfig {
                         )
                         .invalidateHttpSession(true)
                         .clearAuthentication(true)
-                        .deleteCookies("JSESSIONID")
+                        .deleteCookies("devpilot_session")
                 );
 
         return http.build();
