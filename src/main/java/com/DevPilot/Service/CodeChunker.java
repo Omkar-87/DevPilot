@@ -1,11 +1,17 @@
 package com.DevPilot.Service;
 
 import org.springframework.ai.document.Document;
-import org.springframework.ai.transformer.splitter.TokenTextSplitter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Component
 public class CodeChunker {
@@ -15,21 +21,18 @@ public class CodeChunker {
             "ts", "tsx", "js", "jsx", "mjs", "cjs",
             "go", "rs", "cs", "cpp", "c", "h", "hpp", "php"
     );
+    private static final Pattern BLANK_LINE_SEPARATOR =
+            Pattern.compile("\\R[\\t \\f]*\\R(?:[\\t \\f]*\\R)*");
 
     private final CodeFileFilter fileFilter;
-    private final TokenTextSplitter fallbackSplitter;
     private final int chunkSizeTokens;
 
-    public CodeChunker(CodeFileFilter codeFileFilter, @Value("${app.indexing.chunk-size:800}") int chunkSizeTokens) {
+    public CodeChunker(
+            CodeFileFilter codeFileFilter,
+            @Value("${app.indexing.chunk-size:800}") int chunkSizeTokens
+    ) {
         this.fileFilter = codeFileFilter;
         this.chunkSizeTokens = chunkSizeTokens;
-        this.fallbackSplitter = TokenTextSplitter.builder()
-                .withChunkSize(chunkSizeTokens)
-                .withMinChunkSizeChars(100)
-                .withMinChunkLengthToEmbed(20)
-                .withMaxNumChunks(400)
-                .withKeepSeparator(true)
-                .build();
     }
 
     public List<Document> chunkFile(UUID repoId, String filePath, String content, String commitSha) {
@@ -38,28 +41,21 @@ public class CodeChunker {
         }
 
         String language = fileFilter.detectLanguage(filePath);
-        List<String> rawBlocks = BRACE_LANGUAGES.contains(language)
-                ? splitByBraceblocks(content) : splitByBlankLines(content);
-
-        List<String> blocks = mergeSmallAndSplitLarge(rawBlocks);
+        List<Span> rawBlocks = BRACE_LANGUAGES.contains(language)
+                ? splitByBraceBlocks(content)
+                : splitByBlankLines(content);
+        List<Span> chunks = mergeSmallAndSplitLarge(content, rawBlocks);
 
         List<Document> result = new ArrayList<>();
-        int searchFrom = 0;
         int chunkIndex = 0;
-
-        for (String blockText : blocks) {
-            if (blockText.isBlank()) {
+        for (Span span : chunks) {
+            String chunkText = content.substring(span.start(), span.end());
+            if (chunkText.isBlank()) {
                 continue;
             }
 
-            int idx = content.indexOf(blockText, searchFrom);
-            if (idx < 0) {
-                idx = searchFrom;
-            }
-
-            int startLine = countLines(content, idx) + 1;
-            int endLine = startLine + countLines(blockText, blockText.length());
-            searchFrom = idx + blockText.length();
+            int startLine = lineAt(content, span.start());
+            int endLine = lineAt(content, span.end() - 1);
 
             Map<String, Object> metadata = new HashMap<>();
             metadata.put(RagSettings.METADATA_REPO_ID, repoId.toString());
@@ -69,93 +65,113 @@ public class CodeChunker {
             metadata.put(RagSettings.METADATA_COMMIT_SHA, commitSha);
             metadata.put(RagSettings.METADATA_LINE_START, startLine);
             metadata.put(RagSettings.METADATA_LINE_END, endLine);
-
-            result.add(new Document(blockText, metadata));
+            result.add(new Document(chunkText, metadata));
         }
-
         return result;
     }
 
-    private int countLines(String content, int idx) {
-        int count = 0;
-        for (int i = 0; i < idx; i++) {
-            if (content.charAt(i) == '\n') {
-                count++;
-            }
-        }
-        return count;
-    }
+    private List<Span> mergeSmallAndSplitLarge(String content, List<Span> rawBlocks) {
+        int maxChars = Math.max(chunkSizeTokens, 1) * 4;
+        List<Span> result = new ArrayList<>();
+        int bufferStart = -1;
+        int bufferEnd = -1;
 
-    private List<String> mergeSmallAndSplitLarge(List<String> rawBlocks) {
-        int maxCharSize = chunkSizeTokens * 4;
-        List<String> result = new ArrayList<>();
-        StringBuilder buffer = new StringBuilder();
-
-        for (String eachRawBlock : rawBlocks) {
-            if (eachRawBlock == null || eachRawBlock.isBlank()) {
+        for (Span block : rawBlocks) {
+            int blockLength = block.end() - block.start();
+            if (blockLength > maxChars) {
+                if (bufferStart >= 0) {
+                    result.add(new Span(bufferStart, bufferEnd));
+                    bufferStart = -1;
+                }
+                result.addAll(splitOversizedBlock(content, block, maxChars));
                 continue;
             }
 
-            if (eachRawBlock.length() > maxCharSize) {
-                if (buffer.length() > 0) {
-                    result.add(buffer.toString());
-                    buffer.setLength(0);
-                }
-                result.addAll(splitOverSizedBlock(eachRawBlock));
-                continue;
+            if (bufferStart < 0) {
+                bufferStart = block.start();
+                bufferEnd = block.end();
+            } else if (block.end() - bufferStart <= maxChars) {
+                // Spans include their original separators, so extending the end keeps them intact.
+                bufferEnd = block.end();
+            } else {
+                result.add(new Span(bufferStart, bufferEnd));
+                bufferStart = block.start();
+                bufferEnd = block.end();
             }
-
-            if (eachRawBlock.length() + buffer.length() > maxCharSize) {
-                if (buffer.length() > 0) {
-                    result.add(buffer.toString());
-                    buffer.setLength(0);
-                }
-            }
-
-            buffer.append(eachRawBlock);
         }
 
-        if (buffer.length() > 0) {
-            result.add(buffer.toString());
+        if (bufferStart >= 0) {
+            result.add(new Span(bufferStart, bufferEnd));
         }
-
         return result;
     }
 
-    private Collection<String> splitOverSizedBlock(String eachRawBlock) {
-        List<Document> subChunks = fallbackSplitter.apply(List.of(new Document(eachRawBlock)));
-        return subChunks.stream().map(Document::getText).toList();
+    private List<Span> splitOversizedBlock(String content, Span block, int maxChars) {
+        List<Span> result = new ArrayList<>();
+        int start = block.start();
+        while (start < block.end()) {
+            int end = Math.min(start + maxChars, block.end());
+            if (end < block.end()) {
+                int newline = content.lastIndexOf('\n', end - 1);
+                int minimumUsefulLength = Math.max(1, maxChars / 2);
+                if (newline >= start + minimumUsefulLength) {
+                    end = newline + 1;
+                }
+            }
+            result.add(new Span(start, end));
+            start = end;
+        }
+        return result;
     }
 
-    private List<String> splitByBlankLines(String content) {
-        return Arrays.asList(content.split("\\n\\s*\\n"));
+    private List<Span> splitByBlankLines(String content) {
+        List<Span> blocks = new ArrayList<>();
+        Matcher matcher = BLANK_LINE_SEPARATOR.matcher(content);
+        int start = 0;
+        while (matcher.find()) {
+            // Keep separators with the preceding block; all spans remain exact source slices.
+            blocks.add(new Span(start, matcher.end()));
+            start = matcher.end();
+        }
+        if (start < content.length()) {
+            blocks.add(new Span(start, content.length()));
+        }
+        return blocks.isEmpty() ? List.of(new Span(0, content.length())) : blocks;
     }
 
-    private List<String> splitByBraceblocks(String content) {
-        List<String> blocks = new ArrayList<>();
-        int index = 0;
+    private List<Span> splitByBraceBlocks(String content) {
+        List<Span> blocks = new ArrayList<>();
+        int depth = 0;
         int blockStart = 0;
 
         for (int i = 0; i < content.length(); i++) {
             char c = content.charAt(i);
-
             if (c == '{') {
-                index++;
-            } else if (c == '}') {
-                index--;
-
-                if (index == 0) {
-                    int end = i + 1;
-                    blocks.add(content.substring(blockStart, end));
-                    blockStart = end;
+                depth++;
+            } else if (c == '}' && depth > 0) {
+                depth--;
+                if (depth == 0) {
+                    blocks.add(new Span(blockStart, i + 1));
+                    blockStart = i + 1;
                 }
             }
         }
 
         if (blockStart < content.length()) {
-            blocks.add(content.substring(blockStart));
+            blocks.add(new Span(blockStart, content.length()));
         }
-
-        return blocks;
+        return blocks.isEmpty() ? List.of(new Span(0, content.length())) : blocks;
     }
+
+    private int lineAt(String content, int offset) {
+        int line = 1;
+        for (int i = 0; i < offset && i < content.length(); i++) {
+            if (content.charAt(i) == '\n') {
+                line++;
+            }
+        }
+        return line;
+    }
+
+    private record Span(int start, int end) {}
 }
