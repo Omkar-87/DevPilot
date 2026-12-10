@@ -42,23 +42,34 @@ public class GithubLimiter {
         }
     }
 
+
     private boolean isRateLimitResponse(RestClientResponseException exception) {
         int status = exception.getStatusCode().value();
+
         if (status == 429) {
             return true;
         }
+
         if (status != 403) {
             return false;
         }
 
         HttpHeaders headers = exception.getResponseHeaders();
-        if (headers != null && ("0".equals(headers.getFirst("X-RateLimit-Remaining")) ||
-                headers.containsKey(HttpHeaders.RETRY_AFTER) ||
-                headers.containsKey("X-RateLimit-Reset"))) {
-            return true;
+        String body = exception.getResponseBodyAsString()
+                .toLowerCase(Locale.ROOT);
+
+        if (headers != null) {
+            String remaining = headers.getFirst("X-RateLimit-Remaining");
+            String retryAfter = headers.getFirst(HttpHeaders.RETRY_AFTER);
+
+            if ("0".equals(remaining) || retryAfter != null) {
+                return true;
+            }
         }
-        return exception.getResponseBodyAsString().toLowerCase(Locale.ROOT).contains("rate limit");
+
+        return body.contains("rate limit");
     }
+
 
     private long retryDelayMs(RestClientResponseException exception, int attempt) {
         HttpHeaders headers = exception.getResponseHeaders();

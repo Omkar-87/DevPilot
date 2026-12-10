@@ -324,8 +324,7 @@ public class IndexingService {
         vectorStore.delete(
                 b.and(
                         b.eq("repositoryId", repoId.toString()),
-                        b.eq(RagSettings.METADATA_INDEX_GENERATION, indexGeneration.toString()),
-                        b.eq("filePath", filePath)
+                        b.eq(RagSettings.METADATA_INDEX_GENERATION, indexGeneration.toString())
                 ).build()
         );
     }
