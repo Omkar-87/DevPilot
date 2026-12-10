@@ -1,11 +1,15 @@
 package com.DevPilot.Service;
 
 import org.springframework.ai.document.Document;
-import org.springframework.ai.transformer.splitter.TokenTextSplitter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -18,159 +22,151 @@ public class CodeChunker {
             "go", "rs", "cs", "cpp", "c", "h", "hpp", "php"
     );
 
+    private static final Pattern BLANK_LINE_SEPARATOR = Pattern.compile("\\R[ \\t]*\\R");
+
     private final CodeFileFilter fileFilter;
-    private final TokenTextSplitter fallbackSplitter;
     private final int chunkSizeTokens;
 
     public CodeChunker(CodeFileFilter codeFileFilter, @Value("${app.indexing.chunk-size:800}") int chunkSizeTokens) {
         this.fileFilter = codeFileFilter;
         this.chunkSizeTokens = chunkSizeTokens;
-        this.fallbackSplitter = TokenTextSplitter.builder()
-                .withChunkSize(chunkSizeTokens)
-                .withMinChunkSizeChars(100)
-                .withMinChunkLengthToEmbed(20)
-                .withMaxNumChunks(400)
-                .withKeepSeparator(true)
-                .build();
     }
 
-    public List<Document> chunkFile(UUID repoId, String filePath, String content, String commitSha) {
+    public List<Document> chunkFile(
+            UUID repoId, String filePath, String content, String commitSha, UUID indexGeneration) {
         if (content == null || content.isBlank()) {
             return List.of();
         }
 
         String language = fileFilter.detectLanguage(filePath);
-        List<String> rawBlocks = BRACE_LANGUAGES.contains(language)
-                ? splitByBraceblocks(content) : splitByBlankLines(content);
-
-        List<String> blocks = mergeSmallAndSplitLarge(rawBlocks);
+        List<SourceRange> rawBlocks = BRACE_LANGUAGES.contains(language)
+                ? splitByBraceBlocks(content) : splitByBlankLines(content);
+        List<SourceRange> blocks = mergeSmallAndSplitLarge(content, rawBlocks);
 
         List<Document> result = new ArrayList<>();
-        int searchFrom = 0;
         int chunkIndex = 0;
-
-        for (String blockText : blocks) {
-            if (blockText.isBlank()) {
-                continue;
+        int sourceOffset = 0;
+        int currentLine = 1;
+        for (SourceRange range : blocks) {
+            String blockText = content.substring(range.start(), range.end());
+            currentLine += countNewlines(content, sourceOffset, range.start());
+            int startLine = currentLine;
+            currentLine += countNewlines(content, range.start(), range.end());
+            int endLine = currentLine;
+            if (content.charAt(range.end() - 1) == '\n') {
+                endLine = Math.max(startLine, endLine - 1);
             }
-
-            int idx = content.indexOf(blockText, searchFrom);
-            if (idx < 0) {
-                idx = searchFrom;
-            }
-
-            int startLine = countLines(content, idx) + 1;
-            int endLine = startLine + countLines(blockText, blockText.length());
-            if (blockText.endsWith("\n")) {
-                endLine--;
-            }
-            searchFrom = idx + blockText.length();
+            sourceOffset = range.end();
 
             Map<String, Object> metadata = new HashMap<>();
             metadata.put(RagSettings.METADATA_REPO_ID, repoId.toString());
+            metadata.put(RagSettings.METADATA_INDEX_GENERATION, indexGeneration.toString());
             metadata.put(RagSettings.METADATA_FILE_PATH, filePath);
             metadata.put(RagSettings.METADATA_LANGUAGE, language);
             metadata.put(RagSettings.METADATA_CHUNK_INDEX, chunkIndex++);
             metadata.put(RagSettings.METADATA_COMMIT_SHA, commitSha);
             metadata.put(RagSettings.METADATA_LINE_START, startLine);
             metadata.put(RagSettings.METADATA_LINE_END, endLine);
-
             result.add(new Document(blockText, metadata));
         }
-
         return result;
     }
 
-    private int countLines(String content, int idx) {
+    private int countNewlines(String content, int startInclusive, int endExclusive) {
         int count = 0;
-        for (int i = 0; i < idx; i++) {
-            if (content.charAt(i) == '\n') {
-                count++;
-            }
+        for (int i = startInclusive; i < endExclusive; i++) {
+            if (content.charAt(i) == '\n') count++;
         }
         return count;
     }
 
-    private List<String> mergeSmallAndSplitLarge(List<String> rawBlocks) {
-        int maxCharSize = chunkSizeTokens * 4;
-        List<String> result = new ArrayList<>();
-        StringBuilder buffer = new StringBuilder();
+    private List<SourceRange> mergeSmallAndSplitLarge(String content, List<SourceRange> rawBlocks) {
+        int maxCharSize = Math.max(1, chunkSizeTokens * 4);
+        List<SourceRange> result = new ArrayList<>();
+        int bufferStart = -1;
+        int bufferEnd = -1;
 
-        for (String eachRawBlock : rawBlocks) {
-            if (eachRawBlock == null || eachRawBlock.isBlank()) {
+        for (SourceRange block : rawBlocks) {
+            if (content.substring(block.start(), block.end()).isBlank()) continue;
+
+            if (block.end() - block.start() > maxCharSize) {
+                if (bufferStart >= 0) {
+                    result.add(new SourceRange(bufferStart, bufferEnd));
+                    bufferStart = -1;
+                }
+                result.addAll(splitOversizedRange(content, block, maxCharSize));
                 continue;
             }
 
-            if (eachRawBlock.length() > maxCharSize) {
-                if (buffer.length() > 0) {
-                    result.add(buffer.toString());
-                    buffer.setLength(0);
-                }
-                result.addAll(splitOverSizedBlock(eachRawBlock));
-                continue;
+            if (bufferStart < 0) {
+                bufferStart = block.start();
+                bufferEnd = block.end();
+            } else if (block.end() - bufferStart > maxCharSize) {
+                result.add(new SourceRange(bufferStart, bufferEnd));
+                bufferStart = block.start();
+                bufferEnd = block.end();
+            } else {
+                bufferEnd = block.end();
             }
-
-            if (eachRawBlock.length() + buffer.length() > maxCharSize) {
-                if (buffer.length() > 0) {
-                    result.add(buffer.toString());
-                    buffer.setLength(0);
-                }
-            }
-
-            buffer.append(eachRawBlock);
         }
 
-        if (buffer.length() > 0) {
-            result.add(buffer.toString());
-        }
-
+        if (bufferStart >= 0) result.add(new SourceRange(bufferStart, bufferEnd));
         return result;
     }
 
-    private Collection<String> splitOverSizedBlock(String eachRawBlock) {
-        List<Document> subChunks = fallbackSplitter.apply(List.of(new Document(eachRawBlock)));
-        return subChunks.stream().map(Document::getText).toList();
+    private List<SourceRange> splitOversizedRange(String content, SourceRange range, int maxCharSize) {
+        List<SourceRange> result = new ArrayList<>();
+        int start = range.start();
+        while (start < range.end()) {
+            int end = Math.min(start + maxCharSize, range.end());
+            if (end < range.end()) {
+                int newline = content.lastIndexOf('\n', end - 1);
+                if (newline >= start) end = newline + 1;
+                if (end < range.end() && end > start &&
+                        Character.isHighSurrogate(content.charAt(end - 1)) &&
+                        Character.isLowSurrogate(content.charAt(end))) {
+                    end--;
+                }
+            }
+            if (end <= start) end = Math.min(start + maxCharSize, range.end());
+            result.add(new SourceRange(start, end));
+            start = end;
+        }
+        return result;
     }
 
-    private List<String> splitByBlankLines(String content) {
-        List<String> blocks = new ArrayList<>();
-        Matcher matcher = Pattern.compile("\\R[ \\t]*\\R").matcher(content);
+    private List<SourceRange> splitByBlankLines(String content) {
+        List<SourceRange> blocks = new ArrayList<>();
+        Matcher matcher = BLANK_LINE_SEPARATOR.matcher(content);
         int start = 0;
         while (matcher.find()) {
-            blocks.add(content.substring(start, matcher.end()));
+            blocks.add(new SourceRange(start, matcher.end()));
             start = matcher.end();
         }
-        if (start < content.length()) {
-            blocks.add(content.substring(start));
-        }
+        if (start < content.length()) blocks.add(new SourceRange(start, content.length()));
         return blocks;
     }
 
-    private List<String> splitByBraceblocks(String content) {
-        List<String> blocks = new ArrayList<>();
-        int index = 0;
+    private List<SourceRange> splitByBraceBlocks(String content) {
+        List<SourceRange> blocks = new ArrayList<>();
+        int depth = 0;
         int blockStart = 0;
-
         for (int i = 0; i < content.length(); i++) {
             char c = content.charAt(i);
-
             if (c == '{') {
-                index++;
+                depth++;
             } else if (c == '}') {
-                index--;
-
-                if (index == 0) {
+                depth--;
+                if (depth == 0) {
                     int end = i + 1;
-                    blocks.add(content.substring(blockStart, end));
+                    blocks.add(new SourceRange(blockStart, end));
                     blockStart = end;
                 }
             }
         }
-
-        if (blockStart < content.length()) {
-            blocks.add(content.substring(blockStart));
-        }
-
+        if (blockStart < content.length()) blocks.add(new SourceRange(blockStart, content.length()));
         return blocks;
     }
+
+    private record SourceRange(int start, int end) {}
 }

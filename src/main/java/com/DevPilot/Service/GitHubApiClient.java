@@ -24,6 +24,7 @@ public class GitHubApiClient {
             new ParameterizedTypeReference<>() {};
 
     private final RestClient.Builder restClientBuilder;
+    private final GithubLimiter githubLimiter;
 
     private RestClient client(String accessToken) {
         return restClientBuilder
@@ -41,7 +42,7 @@ public class GitHubApiClient {
 
         for (int page = 1; ; page++) {
             int currentPage = page;
-            List<Map<String, Object>> pageRepos = client.get()
+            List<Map<String, Object>> pageRepos = githubLimiter.executeWithRateLimitRetry(() -> client.get()
                     .uri(uriBuilder -> uriBuilder
                             .path("/user/repos")
                             .queryParam("affiliation", "owner,collaborator,organization_member")
@@ -50,7 +51,7 @@ public class GitHubApiClient {
                             .queryParam("page", currentPage)
                             .build())
                     .retrieve()
-                    .body(LIST_MAP);
+                    .body(LIST_MAP));
 
             if (pageRepos == null || pageRepos.isEmpty()) {
                 break;
@@ -66,10 +67,10 @@ public class GitHubApiClient {
     }
 
     public Map<String, Object> getRepoTree(String accessToken, String owner, String repo, String ref) {
-        Map<String, Object> commit = client(accessToken).get()
+        Map<String, Object> commit = githubLimiter.executeWithRateLimitRetry(() -> client(accessToken).get()
                 .uri("/repos/{owner}/{repo}/git/commits/{sha}", owner, repo, ref)
                 .retrieve()
-                .body(MAP);
+                .body(MAP));
         if (commit == null || !(commit.get("tree") instanceof Map<?, ?> tree)) {
             throw new IllegalStateException("GitHub commit response is missing its tree.");
         }
@@ -78,11 +79,17 @@ public class GitHubApiClient {
             throw new IllegalStateException("GitHub commit response is missing its tree SHA.");
         }
 
-        Map<String, Object> recursiveTree = client(accessToken).get()
+        Map<String, Object> recursiveTree = githubLimiter.executeWithRateLimitRetry(() -> client(accessToken).get()
                 .uri("/repos/{owner}/{repo}/git/trees/{sha}?recursive=1", owner, repo, sha)
                 .retrieve()
-                .body(MAP);
-        if (recursiveTree == null || !Boolean.TRUE.equals(recursiveTree.get("truncated"))) {
+                .body(MAP));
+        if (recursiveTree == null || !(recursiveTree.get("truncated") instanceof Boolean truncated)) {
+            throw new IllegalStateException("GitHub recursive tree response is malformed.");
+        }
+        if (!truncated) {
+            if (!(recursiveTree.get("tree") instanceof List<?>)) {
+                throw new IllegalStateException("GitHub recursive tree response is missing its entries.");
+            }
             return recursiveTree;
         }
 
@@ -101,11 +108,11 @@ public class GitHubApiClient {
                 continue;
             }
 
-            Map<String, Object> treeResponse = client(accessToken).get()
+            Map<String, Object> treeResponse = githubLimiter.executeWithRateLimitRetry(() -> client(accessToken).get()
                     .uri("/repos/{owner}/{repo}/git/trees/{sha}", owner, repo, node.sha())
                     .retrieve()
-                    .body(MAP);
-            if (treeResponse == null || Boolean.TRUE.equals(treeResponse.get("truncated"))) {
+                    .body(MAP));
+            if (treeResponse == null || !(treeResponse.get("truncated") instanceof Boolean truncated) || truncated) {
                 throw new IllegalStateException("GitHub returned a truncated directory tree; the repository was not fully indexed.");
             }
             if (!(treeResponse.get("tree") instanceof List<?> children)) {
@@ -114,22 +121,29 @@ public class GitHubApiClient {
 
             for (Object item : children) {
                 if (!(item instanceof Map<?, ?> child)) {
-                    continue;
+                    throw new IllegalStateException("GitHub directory tree contains a malformed entry.");
                 }
                 Object type = child.get("type");
                 Object childPath = child.get("path");
                 Object childSha = child.get("sha");
-                if (!(childPath instanceof String path) || !(childSha instanceof String objectSha)) {
-                    continue;
+                if (!(childPath instanceof String path) || path.isBlank() ||
+                        !(childSha instanceof String objectSha) || objectSha.isBlank() ||
+                        !(type instanceof String entryType)) {
+                    throw new IllegalStateException("GitHub directory tree contains an incomplete entry.");
                 }
                 String fullPath = node.path().isEmpty() ? path : node.path() + "/" + path;
-                if ("tree".equals(type)) {
+                if ("tree".equals(entryType)) {
                     pending.addLast(new TreeNode(fullPath, objectSha));
-                } else if ("blob".equals(type)) {
+                } else if ("blob".equals(entryType)) {
+                    if (!(child.get("size") instanceof Number)) {
+                        throw new IllegalStateException("GitHub directory tree contains a blob without a size.");
+                    }
                     Map<String, Object> entry = new java.util.HashMap<>();
                     child.forEach((key, value) -> entry.put(String.valueOf(key), value));
                     entry.put("path", fullPath);
                     entries.add(entry);
+                } else if (!"commit".equals(entryType)) {
+                    throw new IllegalStateException("GitHub directory tree contains an unknown entry type.");
                 }
             }
         }
@@ -141,17 +155,17 @@ public class GitHubApiClient {
 
     public Map<String, Object> getFileContent(
             String accessToken, String owner, String repo, String path, String ref) {
-        return client(accessToken).get()
+        return githubLimiter.executeWithRateLimitRetry(() -> client(accessToken).get()
                 .uri("/repos/{owner}/{repo}/contents/{path}?ref={ref}", owner, repo, path, ref)
                 .retrieve()
-                .body(MAP);
+                .body(MAP));
     }
     public String getBranchHeadSha(String accessToken, String owner, String repo, String branch)
     {
-        Map<String, Object> response = client(accessToken).get()
+        Map<String, Object> response = githubLimiter.executeWithRateLimitRetry(() -> client(accessToken).get()
                 .uri("/repos/{owner}/{repo}/branches/{branch}", owner, repo, branch)
                 .retrieve()
-                .body(MAP);
+                .body(MAP));
         if (response == null || !(response.get("commit") instanceof Map<?, ?> commit)) {
             throw new IllegalStateException("GitHub branch response is missing its commit.");
         }
@@ -162,9 +176,9 @@ public class GitHubApiClient {
         return commitSha;
     }
     public Map<String, Object> compareCommits(String accessToken, String owner, String repo, String baseSha, String headSha) {
-        return client(accessToken).get()
+        return githubLimiter.executeWithRateLimitRetry(() -> client(accessToken).get()
                 .uri("/repos/{owner}/{repo}/compare/{base}...{head}", owner, repo, baseSha, headSha)
                 .retrieve()
-                .body(MAP);
+                .body(MAP));
     }
 }

@@ -86,19 +86,21 @@ public class IndexingService {
             );
 
             String lastSha = repository.getLastIndexedCommitSha();
+            UUID activeGeneration = repository.getIndexGeneration();
 
-            if (lastSha != null && lastSha.equals(currentSha)) {
+            if (lastSha != null && lastSha.equals(currentSha) && activeGeneration != null) {
                 markReady(
                         repoId,
                         repository.getFilesTotal(),
                         repository.getFilesProcessed(),
                         repository.getChunkCount(),
-                        currentSha
+                        currentSha,
+                        activeGeneration
                 );
                 return;
             }
 
-            if (lastSha == null) {
+            if (lastSha == null || activeGeneration == null) {
                 runFullIndex(repository, token, currentSha);
             } else {
                 boolean needsFullIndex = !runIncrementalIndex(
@@ -119,29 +121,25 @@ public class IndexingService {
     private void runFullIndex(Repository repository, String token, String currentSha) {
 
         UUID repoId = repository.getId();
-
-        deleteAllVectorsForRepo(repoId);
-        resetRepositoryCounts(repoId);
-
-        Map<String, Object> treeResponse = gitHubApiClient.getRepoTree(
-                token,
-                repository.getOwner(),
-                repository.getName(),
-                currentSha
-        );
-
-        List<String> files = listIndexableFiles(treeResponse);
-
-        updateProgress(repoId, files.size(), 0);
-
-        List<Document> batch = new ArrayList<>();
-
+        UUID previousGeneration = repository.getIndexGeneration();
+        UUID candidateGeneration = UUID.randomUUID();
         int processedChunk = 0;
         int totalChunks = 0;
+        int fileCount = 0;
 
-        for (String filePath : files) {
+        try {
+            Map<String, Object> treeResponse = gitHubApiClient.getRepoTree(
+                    token,
+                    repository.getOwner(),
+                    repository.getName(),
+                    currentSha
+            );
+            List<String> files = listIndexableFiles(treeResponse);
+            fileCount = files.size();
+            updateProgress(repoId, fileCount, 0);
 
-            try {
+            List<Document> batch = new ArrayList<>();
+            for (String filePath : files) {
                 Map<String, Object> fileResponse = gitHubApiClient.getFileContent(
                         token,
                         repository.getOwner(),
@@ -149,42 +147,41 @@ public class IndexingService {
                         filePath,
                         currentSha
                 );
-
+                if (fileResponse == null || fileResponse.get("content") == null) {
+                    throw new IllegalStateException("GitHub returned no content for indexed file " + filePath);
+                }
                 String fileContent = decodeFileContent(fileResponse);
-
-                if (fileContent != null && !fileContent.isBlank()) {
-
+                if (fileContent == null) {
+                    throw new IllegalStateException("GitHub returned invalid content for indexed file " + filePath);
+                }
+                if (!fileContent.isBlank()) {
                     List<Document> chunks = codeChunker.chunkFile(
-                            repoId, filePath, fileContent, currentSha
+                            repoId, filePath, fileContent, currentSha, candidateGeneration
                     );
-
                     batch.addAll(chunks);
                     totalChunks = totalChunks + chunks.size();
                 }
-
                 if (batch.size() >= VECTOR_BATCH_SIZE) {
                     vectorStore.add(batch);
                     batch.clear();
                 }
-
-            } catch (Exception fileEx) {
-                log.error("Indexing file {} in repo {} failed: {}",
-                        filePath, repository.getFullName(), fileEx.getMessage());
-                throw new IllegalStateException("Failed to index file " + filePath, fileEx);
+                processedChunk++;
+                updateProgress(repoId, fileCount, processedChunk);
+                rateLimiter.pause();
             }
 
-            processedChunk++;
-            updateProgress(repoId, files.size(), processedChunk);
-
-            rateLimiter.pause();
+            if (!batch.isEmpty()) {
+                vectorStore.add(batch);
+            }
+            markReady(repoId, fileCount, processedChunk, totalChunks, currentSha, candidateGeneration);
+        } catch (RuntimeException indexingFailure) {
+            deleteVectorsForGenerationQuietly(repoId, candidateGeneration);
+            throw indexingFailure;
         }
 
-        if (!batch.isEmpty()) {
-            vectorStore.add(batch);
-            batch.clear();
+        if (previousGeneration != null && !previousGeneration.equals(candidateGeneration)) {
+            deleteVectorsForGenerationQuietly(repoId, previousGeneration);
         }
-
-        markReady(repoId, files.size(), processedChunk, totalChunks, currentSha);
 
         log.info("Full index: {} files into {} chunks for repo {}",
                 processedChunk, totalChunks, repository.getFullName());
@@ -228,12 +225,12 @@ public class IndexingService {
                     ? FileSnapshot.NOT_INDEXED
                     : readFileSnapshot(repo, token, oldPath, baseSha);
 
-            if (oldPath != null) deleteVectorsForFile(repoId, oldPath);
-            if (!oldPath.equals(path)) deleteVectorsForFile(repoId, path);
+            if (oldPath != null) deleteVectorsForFile(repoId, repo.getIndexGeneration(), oldPath);
+            if (!oldPath.equals(path)) deleteVectorsForFile(repoId, repo.getIndexGeneration(), path);
 
             FileSnapshot newFile = removed
                     ? FileSnapshot.NOT_INDEXED
-                    : reindexFile(repo, token, path, headSha);
+                    : reindexFile(repo, token, path, headSha, repo.getIndexGeneration());
 
             filesTotal += (newFile.indexed() ? 1 : 0) - (oldFile.indexed() ? 1 : 0);
             chunkCount += newFile.chunks() - oldFile.chunks();
@@ -250,7 +247,8 @@ public class IndexingService {
                 Math.max(filesTotal, 0),
                 Math.max(filesTotal, 0),
                 Math.max(chunkCount, 0),
-                headSha
+                headSha,
+                repo.getIndexGeneration()
         );
 
         log.info("Incremental index: {} changed files, {} files and {} chunks for repo {}",
@@ -259,7 +257,8 @@ public class IndexingService {
         return true;
     }
 
-    private FileSnapshot reindexFile(Repository repo, String token, String path, String commitSha) {
+    private FileSnapshot reindexFile(
+            Repository repo, String token, String path, String commitSha, UUID indexGeneration) {
 
         if (!codeFileFilter.isPathEligible(path)) {
             return FileSnapshot.NOT_INDEXED;
@@ -269,7 +268,7 @@ public class IndexingService {
                 token, repo.getOwner(), repo.getName(), path, commitSha
         );
 
-        return snapshotFileResponse(repo, path, fileResponse, commitSha, true);
+        return snapshotFileResponse(repo, path, fileResponse, commitSha, true, indexGeneration);
     }
 
     private FileSnapshot readFileSnapshot(Repository repo, String token, String path, String commitSha) {
@@ -280,19 +279,19 @@ public class IndexingService {
         Map<String, Object> fileResponse = gitHubApiClient.getFileContent(
                 token, repo.getOwner(), repo.getName(), path, commitSha
         );
-        return snapshotFileResponse(repo, path, fileResponse, commitSha, false);
+        return snapshotFileResponse(repo, path, fileResponse, commitSha, false, repo.getIndexGeneration());
     }
 
     private FileSnapshot snapshotFileResponse(
             Repository repo, String path, Map<String, Object> fileResponse, String commitSha,
-            boolean storeVectors) {
+            boolean storeVectors, UUID indexGeneration) {
         if (fileResponse == null) {
-            return FileSnapshot.NOT_INDEXED;
+            throw new IllegalStateException("GitHub returned no content for indexed file " + path);
         }
 
         String content = decodeFileContent(fileResponse);
         if (content == null) {
-            return FileSnapshot.NOT_INDEXED;
+            throw new IllegalStateException("GitHub returned invalid content for indexed file " + path);
         }
 
         byte[] contentBytes = content.getBytes(StandardCharsets.UTF_8);
@@ -304,7 +303,7 @@ public class IndexingService {
 
         List<Document> chunks = content.isBlank()
                 ? List.of()
-                : codeChunker.chunkFile(repo.getId(), path, content, commitSha);
+                : codeChunker.chunkFile(repo.getId(), path, content, commitSha, indexGeneration);
         if (storeVectors && !chunks.isEmpty()) {
             vectorStore.add(chunks);
         }
@@ -319,63 +318,72 @@ public class IndexingService {
         indexingProgressStore.update(repoId, filesTotal, filesProcessed);
     }
 
-    @Transactional
-    protected void resetRepositoryCounts(UUID repoId) {
-        repoRepository.findById(repoId).ifPresent(repo -> {
-            repo.setFilesTotal(0);
-            repo.setFilesProcessed(0);
-            repo.setChunkCount(0);
-            repo.setUpdatedAt(Instant.now());
-            repoRepository.save(repo);
-        });
-    }
-
-    private void deleteVectorsForFile(UUID repoId, String filePath) {
+    private void deleteVectorsForFile(UUID repoId, UUID indexGeneration, String filePath) {
         FilterExpressionBuilder b = new FilterExpressionBuilder();
 
         vectorStore.delete(
                 b.and(
                         b.eq("repositoryId", repoId.toString()),
+                        b.eq(RagSettings.METADATA_INDEX_GENERATION, indexGeneration.toString()),
                         b.eq("filePath", filePath)
                 ).build()
         );
     }
 
-    private void deleteAllVectorsForRepo(UUID repoId) {
-
+    private void deleteVectorsForGeneration(UUID repoId, UUID indexGeneration) {
         FilterExpressionBuilder b = new FilterExpressionBuilder();
-
         vectorStore.delete(
-                b.eq("repositoryId", repoId.toString()).build()
+                b.and(
+                        b.eq(RagSettings.METADATA_REPO_ID, repoId.toString()),
+                        b.eq(RagSettings.METADATA_INDEX_GENERATION, indexGeneration.toString())
+                ).build()
         );
+    }
+
+    private void deleteVectorsForGenerationQuietly(UUID repoId, UUID indexGeneration) {
+        try {
+            deleteVectorsForGeneration(repoId, indexGeneration);
+        } catch (RuntimeException cleanupFailure) {
+            log.warn("Could not clean up staged vectors for repo {} generation {}: {}",
+                    repoId, indexGeneration, cleanupFailure.getMessage());
+        }
     }
 
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> extractChangedFiles(
             Map<String, Object> compareResponse) {
 
-        if (compareResponse == null ||
-                !(compareResponse.get("files") instanceof List<?> list)) {
-            return List.of();
+        if (compareResponse == null || !(compareResponse.get("files") instanceof List<?> list)) {
+            throw new IllegalStateException("GitHub compare response is missing its files list.");
         }
 
         List<Map<String, Object>> result = new ArrayList<>();
 
         for (Object item : list) {
-            if (item instanceof Map<?, ?> map) {
-                result.add((Map<String, Object>) map);
+            if (!(item instanceof Map<?, ?> map)) {
+                throw new IllegalStateException("GitHub compare response contains a malformed file entry.");
             }
+            Object filename = map.get("filename");
+            Object status = map.get("status");
+            if (!(filename instanceof String path) || path.isBlank() ||
+                    !(status instanceof String fileStatus) ||
+                    !List.of("added", "modified", "removed", "renamed").contains(fileStatus)) {
+                throw new IllegalStateException("GitHub compare response contains an invalid file entry.");
+            }
+            if ("renamed".equals(fileStatus) &&
+                    (!(map.get("previous_filename") instanceof String previousPath) || previousPath.isBlank())) {
+                throw new IllegalStateException("GitHub compare response is missing a renamed file's previous path.");
+            }
+            result.add((Map<String, Object>) map);
         }
 
         return result;
     }
 
-    @SuppressWarnings("unchecked")
     private List<String> listIndexableFiles(Map<String, Object> treeResponse) {
 
-        if (treeResponse == null ||
-                !(treeResponse.get("tree") instanceof List<?> entries)) {
-            return List.of();
+        if (treeResponse == null || !(treeResponse.get("tree") instanceof List<?> entries)) {
+            throw new IllegalStateException("GitHub tree response is missing its entries list.");
         }
 
         List<String> eligible = new ArrayList<>();
@@ -383,21 +391,25 @@ public class IndexingService {
         for (Object item : entries) {
 
             if (!(item instanceof Map<?, ?> entry)) {
-                continue;
+                throw new IllegalStateException("GitHub tree response contains a malformed entry.");
             }
 
             String type = entry.get("type") != null
                     ? entry.get("type").toString() : "";
 
-            if (!"blob".equals(type)) {
+            if ("tree".equals(type) || "commit".equals(type)) {
                 continue;
             }
+            if (!"blob".equals(type)) {
+                throw new IllegalStateException("GitHub tree response contains an unknown entry type.");
+            }
 
-            String path = entry.get("path") != null
-                    ? entry.get("path").toString() : "";
+            if (!(entry.get("path") instanceof String path) || path.isBlank() ||
+                    !(entry.get("size") instanceof Number num)) {
+                throw new IllegalStateException("GitHub tree response contains a blob without a path or size.");
+            }
 
-            long size = entry.get("size") instanceof Number num
-                    ? num.longValue() : 0L;
+            long size = num.longValue();
 
             if (codeFileFilter.isEligible(path, size, maxFileBytes)) {
                 eligible.add(path);
@@ -438,7 +450,8 @@ public class IndexingService {
             int filesTotal,
             int filesProcessed,
             int chunkCount,
-            String commitSha) {
+            String commitSha,
+            UUID indexGeneration) {
 
         repoRepository.findById(repoId).ifPresent(repo -> {
             repo.setFilesTotal(filesTotal);
@@ -448,6 +461,7 @@ public class IndexingService {
             repo.setIndexedAt(Instant.now());
             repo.setErrorMessage(null);
             repo.setLastIndexedCommitSha(commitSha);
+            repo.setIndexGeneration(indexGeneration);
             repo.setUpdatedAt(Instant.now());
 
             repoRepository.save(repo);
@@ -460,6 +474,7 @@ public class IndexingService {
 
         repoRepository.findById(repoId).ifPresent(repo -> {
             repo.setIndexStatus(IndexStatus.FAILED);
+            repo.setLastIndexedCommitSha(null);
             repo.setErrorMessage(
                     errorMessage != null ? errorMessage : "Indexing failed"
             );

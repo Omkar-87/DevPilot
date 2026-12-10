@@ -87,6 +87,9 @@ public class Repository {
     @Column(name = "last_indexed_commit_sha")
     private String lastIndexedCommitSha;
 
+    @Column(name = "index_generation")
+    private UUID indexGeneration;
+
     @PrePersist
     protected void onCreate() {
         Instant now = Instant.now();

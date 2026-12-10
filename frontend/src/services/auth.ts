@@ -9,7 +9,7 @@ export interface UserResponse {
 }
 
 export function getCurrentUser(): Promise<UserResponse> {
-  return apiRequest<UserResponse>('/api/ai/me');
+  return apiRequest<UserResponse>('/api/auth/me');
 }
 
 export function logout(): Promise<void> {

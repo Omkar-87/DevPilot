@@ -3,6 +3,7 @@ package com.DevPilot.Service;
 public class RagSettings {
 
     public static final String METADATA_REPO_ID = "repositoryId";
+    public static final String METADATA_INDEX_GENERATION = "indexGeneration";
     public static final String METADATA_FILE_PATH = "filePath";
     public static final String METADATA_LANGUAGE = "language";
     public static final String METADATA_CHUNK_INDEX = "chunkIndex";

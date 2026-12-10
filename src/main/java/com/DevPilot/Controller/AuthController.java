@@ -24,7 +24,7 @@ public class AuthController {
     {
         return ResponseEntity.ok(Map.of("url","/oauth2/authorization/github"));
     }
-    @GetMapping("/ai/me")
+    @GetMapping("/auth/me")
     public ResponseEntity<UserResponse> me() {
         User user = currentUser.get();
         UserResponse response = new UserResponse(

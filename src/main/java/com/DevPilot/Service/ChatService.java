@@ -78,9 +78,14 @@ public class ChatService {
             throw new BadRequestException("Repository is not indexed yet.");
         }
 
-        Filter.Expression filter = new FilterExpressionBuilder()
-                .eq(RagSettings.METADATA_REPO_ID, chatRequest.repositoryId().toString())
-                .build();
+        FilterExpressionBuilder filters = new FilterExpressionBuilder();
+        Filter.Expression filter = repository.getIndexGeneration() == null
+                ? filters.eq(RagSettings.METADATA_REPO_ID, chatRequest.repositoryId().toString()).build()
+                : filters.and(
+                        filters.eq(RagSettings.METADATA_REPO_ID, chatRequest.repositoryId().toString()),
+                        filters.eq(RagSettings.METADATA_INDEX_GENERATION,
+                                repository.getIndexGeneration().toString())
+                ).build();
         SearchRequest searchRequest = SearchRequest.builder()
                 .query(chatRequest.question())
                 .topK(RagSettings.TOP_K_CHUNKS)
