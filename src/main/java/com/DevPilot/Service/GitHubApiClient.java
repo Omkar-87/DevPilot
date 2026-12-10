@@ -7,8 +7,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 import java.util.ArrayList;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -74,11 +78,66 @@ public class GitHubApiClient {
             throw new IllegalStateException("GitHub commit response is missing its tree SHA.");
         }
 
-        return client(accessToken).get()
+        Map<String, Object> recursiveTree = client(accessToken).get()
                 .uri("/repos/{owner}/{repo}/git/trees/{sha}?recursive=1", owner, repo, sha)
                 .retrieve()
                 .body(MAP);
+        if (recursiveTree == null || !Boolean.TRUE.equals(recursiveTree.get("truncated"))) {
+            return recursiveTree;
+        }
+
+        return getCompleteTree(accessToken, owner, repo, sha);
     }
+
+    private Map<String, Object> getCompleteTree(String accessToken, String owner, String repo, String rootSha) {
+        List<Map<String, Object>> entries = new ArrayList<>();
+        Deque<TreeNode> pending = new ArrayDeque<>();
+        Set<String> visitedTrees = new HashSet<>();
+        pending.add(new TreeNode("", rootSha));
+
+        while (!pending.isEmpty()) {
+            TreeNode node = pending.removeFirst();
+            if (!visitedTrees.add(node.path() + "\u0000" + node.sha())) {
+                continue;
+            }
+
+            Map<String, Object> treeResponse = client(accessToken).get()
+                    .uri("/repos/{owner}/{repo}/git/trees/{sha}", owner, repo, node.sha())
+                    .retrieve()
+                    .body(MAP);
+            if (treeResponse == null || Boolean.TRUE.equals(treeResponse.get("truncated"))) {
+                throw new IllegalStateException("GitHub returned a truncated directory tree; the repository was not fully indexed.");
+            }
+            if (!(treeResponse.get("tree") instanceof List<?> children)) {
+                throw new IllegalStateException("GitHub tree response is missing its entries.");
+            }
+
+            for (Object item : children) {
+                if (!(item instanceof Map<?, ?> child)) {
+                    continue;
+                }
+                Object type = child.get("type");
+                Object childPath = child.get("path");
+                Object childSha = child.get("sha");
+                if (!(childPath instanceof String path) || !(childSha instanceof String objectSha)) {
+                    continue;
+                }
+                String fullPath = node.path().isEmpty() ? path : node.path() + "/" + path;
+                if ("tree".equals(type)) {
+                    pending.addLast(new TreeNode(fullPath, objectSha));
+                } else if ("blob".equals(type)) {
+                    Map<String, Object> entry = new java.util.HashMap<>();
+                    child.forEach((key, value) -> entry.put(String.valueOf(key), value));
+                    entry.put("path", fullPath);
+                    entries.add(entry);
+                }
+            }
+        }
+
+        return Map.of("tree", entries, "truncated", false);
+    }
+
+    private record TreeNode(String path, String sha) {}
 
     public Map<String, Object> getFileContent(
             String accessToken, String owner, String repo, String path, String ref) {

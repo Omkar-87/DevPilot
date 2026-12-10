@@ -22,7 +22,7 @@ export function getErrorMessage(error: unknown, fallback = 'Something went wrong
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-function csrfTokenFromCookie(): string | null {
+export function csrfTokenFromCookie(): string | null {
   if (typeof document === 'undefined') return null;
   const cookie = document.cookie.split(';').map((item) => item.trim())
     .find((item) => item.startsWith('XSRF-TOKEN='));

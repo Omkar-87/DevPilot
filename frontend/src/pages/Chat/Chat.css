@@ -570,3 +570,30 @@
 .pg-chat.pg-chat .u79{
   overflow-wrap:anywhere;
 }
+.chat-error {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(251, 146, 60, .35);
+  border-radius: 9px;
+  color: #fed7aa;
+  background: rgba(124, 45, 18, .16);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.citation-language {
+  margin: 10px 0;
+  color: #9fb4be;
+  font: 12px 'Roboto', sans-serif;
+}
+
+.citation-open-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 8px 0 14px;
+  color: #5eead4;
+  font: 13px 'Roboto', sans-serif;
+}
+
+.citation-open-link:hover { text-decoration: underline; }

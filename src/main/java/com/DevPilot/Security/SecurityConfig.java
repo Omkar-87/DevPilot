@@ -38,7 +38,12 @@ public class SecurityConfig {
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
 
-                .csrf(csrf -> csrf.spa())
+                .csrf(csrf -> csrf
+                        .spa()
+                        // GitHub cannot send the browser's CSRF cookie/header. The webhook
+                        // endpoint is protected by its independent HMAC signature check.
+                        .ignoringRequestMatchers("/api/webhooks/**")
+                )
 
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)

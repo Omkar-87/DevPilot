@@ -32,23 +32,20 @@ src/
     <Page>.tsx        markup (generated from the design, then hand-edited)
     <Page>.css        page-scoped styles + keyframes (prefixed with the page name)
     use<Page>.ts      state and view-model for the page
-  data/               sample repositories and canned chat answers
+  services/           auth, repository and streaming chat API clients
   lib/sx.ts           CSS-string -> style object helper for runtime-dependent styles
 public/               mascot images
 ```
 
 Each page renders from a view-model returned by its `use<Page>` hook, so the markup contains no logic.
 
-## What is mocked
+## Backend integration
 
-Nothing talks to the backend yet. These are the seams to replace:
-
-- `data/repositories.ts`: repository list. Replace with the repositories endpoint.
-- `useRepositories.ts` and `useRepoDetails.ts`: indexing progress is a timer. Replace with polling or SSE of the real job.
-- `useChat.ts` + `data/citations.ts`: `answerFor()` is keyword-matched sample output, and the citations are sample Java files. Replace with the RAG chat endpoint (answer text + file path + line range per citation).
-- `useAuthCallback.ts`: a timer walks through the OAuth steps. Replace with the real callback result.
-- There is no auth guard. Add one around the app routes once sessions exist.
-- Settings theme selection is visual only.
+- Auth and repository operations call the Spring Boot API through the Vite `/api` and `/oauth2` proxies.
+- Repository indexing progress is polled from the backend every two seconds while a job is active.
+- Chat sends questions to `POST /api/chat/ask` and displays the returned answer and citations. Source links open the cited commit and line range on GitHub.
+- Chat uses a token-by-token SSE endpoint; citation sources are sent after the answer stream completes.
+- Landing page illustrations may show sample code as product previews; workspace repository and chat data come from the API.
 
 ## CSS notes
 

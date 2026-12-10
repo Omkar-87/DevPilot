@@ -72,7 +72,7 @@ export default function Chat() {
                 </div>
                 <div className="u27">
                   <Link to={`/repositories/${v.repo.id}`} className="ghost u28">Repository details</Link>
-                  <a className="ghost u28" href="https://github.com">Open on GitHub <svg
+                  <a className="ghost u28" href={v.repo.htmlUrl || undefined} target="_blank" rel="noreferrer">Open on GitHub <svg
                       width="14"
                       height="14"
                       viewBox="0 0 24 24"
@@ -96,11 +96,13 @@ export default function Chat() {
                     <h1 className="u34">Ask about {v.repo.name}</h1>
                   </div>
                   <div className="u35">
-                    <span className="u36">Sample conversation</span>
+                    <span className="u36">Repository conversation</span>
                     <button type="button" className="ghost u37" onClick={v.clear}>Clear chat</button>
                   </div>
                 </div>
                 <div className="u38">
+                  {v.repoError && <div className="chat-error" role="alert">{v.repoError}</div>}
+                  {v.error && <div className="chat-error" role="alert">{v.error}</div>}
                   {v.typing && (
                     <div className="u39">
                           <span className="u40">
@@ -244,18 +246,8 @@ export default function Chat() {
                         <div className="u69">
                           <span className="u70">Lines {v.aRange}</span>
                         </div>
-                        <div className="u71">
-                          <div className="u72">
-                            {v.aLines.map((l: any, i: number) => (
-                              <Fragment key={i}>
-                                  <div className="u73">
-                                    <span className="u74">{l.n}</span>
-                                    <span className="u75">{l.code}</span>
-                                  </div>
-                              </Fragment>
-                            ))}
-                          </div>
-                        </div>
+                        {v.aLanguage && <div className="citation-language">Language · {v.aLanguage}</div>}
+                        {v.aUrl && <a className="citation-open-link" href={v.aUrl} target="_blank" rel="noreferrer">Open cited lines on GitHub <span>↗</span></a>}
                         {v.hasOthers && (
                           <>
                               <div className="u76">Other sources in this answer</div>

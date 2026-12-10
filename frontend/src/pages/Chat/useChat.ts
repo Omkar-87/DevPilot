@@ -1,16 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { answerFor, CITATIONS } from '../../data/citations';
-import { findRepo } from '../../data/repositories';
+import { getErrorMessage } from '../../services/api';
+import { streamRepositoryAnswer, type ChatSource } from '../../services/chat';
+import { getRepository, toRepositoryView, type RepositoryView } from '../../services/repositories';
 
 interface Msg {
   id: number;
   role: 'user' | 'ai';
   text: string;
-  cites?: string[];
+  sources: ChatSource[];
 }
 
-const FIRST_Q = 'How does authentication work in this service?';
 const SUGGESTIONS = [
   'How does authentication work?',
   'Explain the overall architecture',
@@ -18,92 +18,147 @@ const SUGGESTIONS = [
   'Why would a request return 401?',
 ];
 
+function emptyRepository(id = ''): RepositoryView {
+  return {
+    id, ghRepoId: null, owner: '', name: 'repository', fullName: '', isPrivate: false,
+    defaultBranch: '', language: null, htmlUrl: '', description: null, indexStatus: 'PENDING',
+    indexedAt: null, chunkCount: 0, filesTotal: 0, filesProcessed: 0, errorMessage: null,
+    indexingFilesTotal: 0, indexingFilesProcessed: 0, desc: '', lang: 'Not specified',
+    color: '#9fb4be', branch: '—', vis: 'private', status: 'new', chunks: 0, progress: 0,
+  };
+}
+
+function citationLabel(source: ChatSource): string {
+  return `${source.filePath}:${source.startLine}`;
+}
+
 export function useChat() {
   const { id } = useParams();
-  const repo = findRepo(id);
-
-  const nextId = useRef(2);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
-  const [msgs, setMsgs] = useState<Msg[]>(() => {
-    const a = answerFor(FIRST_Q);
-    return [
-      { id: 1, role: 'user', text: FIRST_Q },
-      { id: 2, role: 'ai', text: a.text, cites: a.cites },
-    ];
-  });
+  const repositoryId = id || '';
+  const [repo, setRepo] = useState<RepositoryView>(() => emptyRepository(repositoryId));
+  const [repoError, setRepoError] = useState('');
+  const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState('');
   const [typing, setTyping] = useState(false);
-  const [active, setActive] = useState<string | null>('jwt');
+  const [error, setError] = useState('');
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const nextId = useRef(0);
+  const abortController = useRef<AbortController | null>(null);
 
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    const controller = new AbortController();
+    setRepo(emptyRepository(repositoryId));
+    setRepoError('');
+    if (!repositoryId) {
+      setRepoError('Repository ID is missing.');
+      return () => controller.abort();
+    }
+    getRepository(repositoryId)
+      .then((response) => {
+        if (!controller.signal.aborted) setRepo(toRepositoryView(response));
+      })
+      .catch((reason) => {
+        if (!controller.signal.aborted) setRepoError(getErrorMessage(reason, 'Could not load this repository.'));
+      });
+    return () => controller.abort();
+  }, [repositoryId]);
 
-  const ask = (q: string) => {
-    const text = q.trim();
-    if (!text || typing) return;
-    setMsgs((m) => [...m, { id: ++nextId.current, role: 'user', text }]);
+  useEffect(() => () => abortController.current?.abort(), []);
+
+  const ask = useCallback(async (question: string) => {
+    const text = question.trim();
+    if (!text || typing || !repositoryId) return;
     setInput('');
+    setError('');
     setTyping(true);
-    // Simulated latency. Replace with the streaming chat endpoint.
-    timer.current = setTimeout(() => {
-      const a = answerFor(text);
-      setMsgs((m) => [...m, { id: ++nextId.current, role: 'ai', text: a.text, cites: a.cites }]);
-      setTyping(false);
-      if (a.cites.length) setActive(a.cites[0]);
-    }, 1100);
-  };
+    const userId = ++nextId.current;
+    setMessages((current) => [...current, { id: userId, role: 'user', text, sources: [] }]);
+    const assistantId = ++nextId.current;
+    setMessages((current) => [...current, { id: assistantId, role: 'ai', text: '', sources: [] }]);
+    const controller = new AbortController();
+    abortController.current = controller;
 
-  const pick = (k: string) => () => setActive(k);
-  const lastAi = [...msgs].reverse().find((m) => m.role === 'ai');
+    try {
+      await streamRepositoryAnswer(
+        repositoryId,
+        text,
+        (token) => setMessages((current) => current.map((message) => message.id === assistantId
+          ? { ...message, text: message.text + token }
+          : message)),
+        (sources) => {
+          setMessages((current) => current.map((message) => message.id === assistantId
+            ? { ...message, sources }
+            : message));
+          if (sources.length) setActiveKey(`${assistantId}:0`);
+        },
+        controller.signal,
+      );
+    } catch (reason) {
+      if (!controller.signal.aborted) setError(getErrorMessage(reason, 'Could not get an answer from the repository.'));
+    } finally {
+      if (abortController.current === controller) {
+        abortController.current = null;
+        setTyping(false);
+      }
+    }
+  }, [repositoryId, typing]);
 
-  const msgsRev = [...msgs].reverse().map((m) => {
-    const cites = (m.cites ?? []).map((k) => {
-      const on = k === active;
+  const pick = (key: string) => () => setActiveKey(key);
+  const lastAi = [...messages].reverse().find((message) => message.role === 'ai');
+  const messagesView = useMemo(() => [...messages].reverse().map((message) => {
+    const cites = message.sources.map((source, index) => {
+      const key = `${message.id}:${index}`;
+      const selected = key === activeKey;
       return {
-        label: `${CITATIONS[k].file}:${CITATIONS[k].start}`,
-        pick: pick(k),
-        pressed: on ? 'true' : 'false',
-        bg: on ? 'rgba(20,184,200,.20)' : 'rgba(255,255,255,.04)',
-        fg: on ? '#5eead4' : '#c5d6dd',
-        bd: on ? 'rgba(94,234,212,.55)' : 'rgba(255,255,255,.14)',
+        label: citationLabel(source),
+        pick: pick(key),
+        pressed: selected ? 'true' : 'false',
+        bg: selected ? 'rgba(20,184,200,.20)' : 'rgba(255,255,255,.04)',
+        fg: selected ? '#5eead4' : '#c5d6dd',
+        bd: selected ? 'rgba(94,234,212,.55)' : 'rgba(255,255,255,.14)',
       };
     });
-    return {
-      isUser: m.role === 'user',
-      isAi: m.role === 'ai',
-      text: m.text,
-      cites,
-      hasCites: cites.length > 0,
-      noCites: m.role === 'ai' && cites.length === 0,
-    };
-  });
+    return { isUser: message.role === 'user', isAi: message.role === 'ai', text: message.text, cites, hasCites: cites.length > 0, noCites: message.role === 'ai' && cites.length === 0 };
+  }), [messages, activeKey]);
 
-  const a = active ? CITATIONS[active] : null;
-  const others = (lastAi?.cites ?? [])
-    .filter((k) => k !== active)
-    .map((k) => ({ label: `${CITATIONS[k].file}:${CITATIONS[k].start}`, pick: pick(k) }));
-  const cantSend = typing || input.trim() === '';
+  const allSources = messages.flatMap((message) => message.sources.map((source, index) => ({
+    key: `${message.id}:${index}`, source,
+  })));
+  const active = allSources.find((item) => item.key === activeKey)?.source || null;
+  const others = (lastAi?.sources || [])
+    .map((source, index) => ({ key: `${lastAi?.id}:${index}`, source }))
+    .filter((item) => item.key !== activeKey)
+    .map((item) => ({ label: citationLabel(item.source), pick: pick(item.key) }));
+  const cantSend = typing || input.trim() === '' || !repositoryId;
 
   return {
     repo,
-    msgsRev, typing, input,
-    empty: msgs.length === 0 && !typing,
-    suggestions: SUGGESTIONS.map((q) => ({ label: q, pick: () => ask(q) })),
-    hasActive: !!a,
-    noActive: !a,
-    aPath: a?.path ?? '',
-    aRange: a ? `${a.start}–${a.start + a.lines.length - 1}` : '',
-    aLines: a ? a.lines.map((code, i) => ({ n: String(a.start + i), code: code === '' ? ' ' : code })) : [],
+    repoError,
+    error,
+    msgsRev: messagesView,
+    typing,
+    input,
+    empty: messages.length === 0 && !typing,
+    suggestions: SUGGESTIONS.map((label) => ({ label, pick: () => void ask(label) })),
+    hasActive: !!active,
+    noActive: !active,
+    aPath: active?.filePath ?? '',
+    aRange: active ? `${active.startLine}–${active.endLine}` : '',
+    aLanguage: active?.language ?? '',
+    aUrl: active?.url ?? '',
     others,
     hasOthers: others.length > 0,
     cantSend,
     sendOpacity: cantSend ? '.5' : '1',
-    onInput: (e: React.ChangeEvent<HTMLInputElement>) => setInput(e.target.value),
-    onSubmit: (e: React.FormEvent) => { e.preventDefault(); ask(input); },
+    onInput: (event: React.ChangeEvent<HTMLInputElement>) => setInput(event.target.value),
+    onSubmit: (event: React.FormEvent) => { event.preventDefault(); void ask(input); },
     clear: () => {
-      clearTimeout(timer.current);
-      setMsgs([]);
+      abortController.current?.abort();
+      abortController.current = null;
+      setMessages([]);
       setTyping(false);
-      setActive(null);
+      setError('');
+      setActiveKey(null);
       setInput('');
     },
   };
