@@ -1,4 +1,3 @@
-
 package com.DevPilot.Service;
 
 import com.DevPilot.Entity.Repository;
@@ -48,6 +47,17 @@ public class IndexingService {
 
     @Value("${app.indexing.incremental-diff-file-cap:300}")
     private int incrementalDiffFileCap;
+
+    // Embedding throttle: Gemini free tier allows ~30k embedding tokens per minute.
+    // Stay a bit under it so estimates that run slightly low don't trip a 429.
+    @Value("${app.indexing.embed-tokens-per-minute:25000}")
+    private int embedTokensPerMinute;
+
+    @Value("${app.indexing.embed-max-retries:6}")
+    private int embedMaxRetries;
+
+    private long embedWindowStartMs = 0;
+    private int embedWindowTokens = 0;
 
     @Transactional
     public Repository startIndexing(UUID repoId, UUID userID) {
@@ -162,7 +172,7 @@ public class IndexingService {
                     totalChunks = totalChunks + chunks.size();
                 }
                 if (batch.size() >= VECTOR_BATCH_SIZE) {
-                    vectorStore.add(batch);
+                    addToVectorStore(batch);
                     batch.clear();
                 }
                 processedChunk++;
@@ -171,7 +181,7 @@ public class IndexingService {
             }
 
             if (!batch.isEmpty()) {
-                vectorStore.add(batch);
+                addToVectorStore(batch);
             }
             markReady(repoId, fileCount, processedChunk, totalChunks, currentSha, candidateGeneration);
         } catch (RuntimeException indexingFailure) {
@@ -305,13 +315,106 @@ public class IndexingService {
                 ? List.of()
                 : codeChunker.chunkFile(repo.getId(), path, content, commitSha, indexGeneration);
         if (storeVectors && !chunks.isEmpty()) {
-            vectorStore.add(chunks);
+            addToVectorStore(chunks);
         }
         return new FileSnapshot(true, chunks.size());
     }
 
     private record FileSnapshot(boolean indexed, int chunks) {
         private static final FileSnapshot NOT_INDEXED = new FileSnapshot(false, 0);
+    }
+
+    // ---------------------------------------------------------------------
+    // Embedding throttle + retry
+    // ---------------------------------------------------------------------
+
+    /**
+     * Sends documents to the vector store (which calls the embedding API),
+     * keeping the number of embedded tokens per minute under the configured
+     * budget and retrying when the API still answers 429 / RESOURCE_EXHAUSTED.
+     *
+     * synchronized: the Gemini quota is shared by every indexing job running in
+     * this app, so all jobs draw from the same per-minute budget.
+     */
+    private synchronized void addToVectorStore(List<Document> docs) {
+        if (docs == null || docs.isEmpty()) {
+            return;
+        }
+
+        int tokens = estimateTokens(docs);
+        long now = System.currentTimeMillis();
+
+        // Start a new one-minute window if the previous one has passed.
+        if (now - embedWindowStartMs >= 60_000) {
+            embedWindowStartMs = now;
+            embedWindowTokens = 0;
+        }
+
+        // If this batch would push us over the budget, wait for the window to reset.
+        if (embedWindowTokens > 0 && embedWindowTokens + tokens > embedTokensPerMinute) {
+            long waitMs = 60_000 - (now - embedWindowStartMs);
+            if (waitMs > 0) {
+                log.info("Embedding throttle: ~{} tokens used this minute, waiting {} ms",
+                        embedWindowTokens, waitMs);
+                sleep(waitMs);
+            }
+            embedWindowStartMs = System.currentTimeMillis();
+            embedWindowTokens = 0;
+        }
+
+        addWithRetry(docs);
+        embedWindowTokens += tokens;
+    }
+
+    private void addWithRetry(List<Document> docs) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                vectorStore.add(docs);
+                return;
+            } catch (RuntimeException e) {
+                if (attempt >= embedMaxRetries || !isRateLimit(e)) {
+                    throw e;
+                }
+                long backoffMs = 15_000L * attempt; // 15s, 30s, 45s ...
+                log.warn("Embedding rate-limited (attempt {}/{}), retrying in {} ms",
+                        attempt, embedMaxRetries, backoffMs);
+                sleep(backoffMs);
+                // The quota window has effectively restarted after waiting.
+                embedWindowStartMs = System.currentTimeMillis();
+                embedWindowTokens = 0;
+            }
+        }
+    }
+
+    /** Rough token estimate: code averages ~3-4 characters per token; use 3 to be safe. */
+    private int estimateTokens(List<Document> docs) {
+        long chars = 0;
+        for (Document doc : docs) {
+            String text = doc.getText();
+            if (text != null) {
+                chars += text.length();
+            }
+        }
+        return (int) Math.min(Integer.MAX_VALUE, chars / 3 + 1);
+    }
+
+    private boolean isRateLimit(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            String msg = t.getMessage();
+            if (msg != null && (msg.contains("429") || msg.contains("RESOURCE_EXHAUSTED"))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void sleep(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Indexing interrupted while waiting for embedding quota", ie);
+        }
     }
 
     private void updateProgress(UUID repoId, int filesTotal, int filesProcessed) {
