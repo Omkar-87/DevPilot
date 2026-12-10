@@ -16,5 +16,3 @@ public record IndexStatusReponse(
         Integer indexingFilesTotal,
         Integer indexingFilesProcessed
 ) {}
-
-

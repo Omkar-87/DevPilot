@@ -25,6 +25,3 @@ public record RepositoryResponse(
         Integer indexingFilesTotal,
         Integer indexingFilesProcessed
 ) {}
-
-
-

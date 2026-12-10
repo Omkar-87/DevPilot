@@ -34,4 +34,3 @@ public class IndexingProgressStore {
 
     public record Progress(int filesTotal, int filesProcessed) {}
 }
-

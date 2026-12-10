@@ -109,4 +109,3 @@ export function useAuth(): AuthContextValue {
   if (!value) throw new Error('useAuth must be used inside AuthProvider.');
   return value;
 }
-

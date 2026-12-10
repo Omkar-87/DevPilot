@@ -134,4 +134,3 @@ export function getRepositoryStatus(id: string): Promise<RepositoryStatusRespons
 export function startRepositoryIndexing(id: string): Promise<RepositoryResponse> {
   return apiRequest<RepositoryResponse>(`/api/repos/${encodeURIComponent(id)}/index`, { method: 'POST' });
 }
-

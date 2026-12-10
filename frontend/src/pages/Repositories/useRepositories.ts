@@ -98,4 +98,3 @@ export function useRepositories() {
     onSync: () => { void sync(); },
   };
 }
-

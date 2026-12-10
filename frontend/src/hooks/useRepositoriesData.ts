@@ -114,4 +114,3 @@ export function useRepositoriesData() {
 
   return { repos, loading, syncing, synced, error, refresh, sync, startIndexing };
 }
-
