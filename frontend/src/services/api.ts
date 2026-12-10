@@ -22,9 +22,27 @@ export function getErrorMessage(error: unknown, fallback = 'Something went wrong
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
+function csrfTokenFromCookie(): string | null {
+  if (typeof document === 'undefined') return null;
+  const cookie = document.cookie.split(';').map((item) => item.trim())
+    .find((item) => item.startsWith('XSRF-TOKEN='));
+  if (!cookie) return null;
+  const value = cookie.slice('XSRF-TOKEN='.length);
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
+  const method = (init.method || 'GET').toUpperCase();
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  if (!['GET', 'HEAD', 'OPTIONS', 'TRACE'].includes(method) && !headers.has('X-XSRF-TOKEN')) {
+    const token = csrfTokenFromCookie();
+    if (token) headers.set('X-XSRF-TOKEN', token);
+  }
 
   const response = await fetch(path, { ...init, headers, credentials: 'include' });
   const rawBody = response.status === 204 ? '' : await response.text();

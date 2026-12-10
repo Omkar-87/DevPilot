@@ -1,5 +1,6 @@
 package com.DevPilot.Security;
 
+import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.Async;
@@ -17,6 +18,11 @@ public class AppConfig {
     public RestClient.Builder restClientBuilder(){
         return RestClient.builder();
     }
+    @Bean
+    public ChatClient chatClient(ChatClient.Builder builder) {
+        return builder.build();
+    }
+
     @Bean(name="indexingExecutor")
     public Executor indexingExecutor()
     {
