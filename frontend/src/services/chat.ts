@@ -65,11 +65,17 @@ export async function streamRepositoryAnswer(
     }
     if (eventName === 'token') {
       try {
-        const payload = JSON.parse(data) as { text?: unknown };
-        if (typeof payload.text !== 'string') throw new Error('Missing token text');
-        onToken(payload.text);
+        const payload: unknown = JSON.parse(data);
+        if (payload && typeof payload === 'object' && !Array.isArray(payload) &&
+            typeof (payload as { text?: unknown }).text === 'string') {
+          onToken((payload as { text: string }).text);
+        } else {
+          // Older servers send the token itself as plain text instead of a JSON object.
+          onToken(data);
+        }
       } catch {
-        throw new ApiError('The server returned an invalid answer chunk.', 502, data);
+        // Keep raw text streams working during deployments where frontend/backend versions differ.
+        onToken(data);
       }
     } else if (eventName === 'message') onToken(data);
     else if (eventName === 'sources') {
