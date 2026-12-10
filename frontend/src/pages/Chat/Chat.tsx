@@ -1,5 +1,7 @@
 import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { sx } from '../../lib/sx';
 import './Chat.css';
 import { useChat } from './useChat';
@@ -130,7 +132,20 @@ export default function Chat() {
                                     <img className="u41" src="/mascot-head.png" alt="" width="32" height="32" />
                                   </span>
                                   <div className="u49">
-                                    <div className="u50">{m.text}</div>
+                                    <div className="u50 markdown-body">
+                                      <ReactMarkdown
+                                        remarkPlugins={[remarkGfm]}
+                                        components={{
+                                          a: ({ href, children, title }) => (
+                                            <a href={href} title={title} target="_blank" rel="noopener noreferrer">
+                                              {children}
+                                            </a>
+                                          ),
+                                        }}
+                                      >
+                                        {m.text}
+                                      </ReactMarkdown>
+                                    </div>
                                     {m.hasCites && (
                                       <div className="u51">
                                             <span className="u16">Sources</span>

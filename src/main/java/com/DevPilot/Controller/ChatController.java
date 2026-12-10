@@ -13,6 +13,7 @@ import jakarta.validation.Valid;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import reactor.core.Disposable;
 
@@ -45,7 +46,7 @@ public class ChatController {
             if (current != null) current.dispose();
         });
         subscription.set(chatStream.tokens().subscribe(
-                token -> send(emitter, "token", token),
+                token -> send(emitter, "token", Map.of("text", token)),
                 error -> {
                     send(emitter, "error", "The answer could not be completed. Please try again.");
                     emitter.completeWithError(error);

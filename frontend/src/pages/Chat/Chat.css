@@ -364,6 +364,7 @@
 .pg-chat.pg-chat .u49{
   max-width:86%;
   min-width:0;
+  flex:1 1 auto;
 }
 .pg-chat.pg-chat .u50{
   padding:14px 16px;
@@ -597,3 +598,135 @@
 }
 
 .citation-open-link:hover { text-decoration: underline; }
+
+.pg-chat.pg-chat .markdown-body {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.pg-chat.pg-chat .markdown-body > :first-child { margin-top: 0; }
+.pg-chat.pg-chat .markdown-body > :last-child { margin-bottom: 0; }
+
+.pg-chat.pg-chat .markdown-body h1,
+.pg-chat.pg-chat .markdown-body h2,
+.pg-chat.pg-chat .markdown-body h3,
+.pg-chat.pg-chat .markdown-body h4,
+.pg-chat.pg-chat .markdown-body h5,
+.pg-chat.pg-chat .markdown-body h6 {
+  margin: 1.1em 0 .45em;
+  color: #f2fafc;
+  font-family: Poppins, Roboto, sans-serif;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.pg-chat.pg-chat .markdown-body h1 { font-size: 1.35em; }
+.pg-chat.pg-chat .markdown-body h2 { font-size: 1.2em; }
+.pg-chat.pg-chat .markdown-body h3 { font-size: 1.08em; }
+.pg-chat.pg-chat .markdown-body h4,
+.pg-chat.pg-chat .markdown-body h5,
+.pg-chat.pg-chat .markdown-body h6 { font-size: 1em; }
+
+.pg-chat.pg-chat .markdown-body p {
+  margin: 0 0 .8em;
+  white-space: pre-wrap;
+}
+
+.pg-chat.pg-chat .markdown-body ul,
+.pg-chat.pg-chat .markdown-body ol {
+  margin: .35em 0 .9em;
+  padding-left: 1.5em;
+}
+
+.pg-chat.pg-chat .markdown-body li + li { margin-top: .3em; }
+.pg-chat.pg-chat .markdown-body li > p { margin: .25em 0; }
+
+.pg-chat.pg-chat .markdown-body a {
+  color: #5eead4;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+.pg-chat.pg-chat .markdown-body :not(pre) > code {
+  padding: .12em .38em;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 5px;
+  background: rgba(0,0,0,.3);
+  color: #b8f3ec;
+  font: .9em/1.5 'JetBrains Mono', Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+.pg-chat.pg-chat .markdown-body pre {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: .75em 0 1em;
+  padding: 12px 14px;
+  overflow-x: auto;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 10px;
+  background: rgba(0,0,0,.34);
+  color: #d8e7ec;
+  font: 13px/1.65 'JetBrains Mono', Consolas, monospace;
+  white-space: pre;
+  tab-size: 2;
+}
+
+.pg-chat.pg-chat .markdown-body pre code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  overflow-wrap: normal;
+  white-space: inherit;
+}
+
+.pg-chat.pg-chat .markdown-body blockquote {
+  margin: .75em 0;
+  padding: .2em .9em;
+  border-left: 3px solid rgba(94,234,212,.55);
+  border-radius: 0 8px 8px 0;
+  background: rgba(20,184,200,.07);
+  color: #b8cbd3;
+}
+
+.pg-chat.pg-chat .markdown-body blockquote > :last-child { margin-bottom: 0; }
+
+.pg-chat.pg-chat .markdown-body hr {
+  height: 0;
+  margin: 1em 0;
+  border: 0;
+  border-top: 1px solid rgba(255,255,255,.18);
+}
+
+.pg-chat.pg-chat .markdown-body table {
+  display: block;
+  max-width: 100%;
+  margin: .8em 0 1em;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.pg-chat.pg-chat .markdown-body th,
+.pg-chat.pg-chat .markdown-body td {
+  padding: 7px 10px;
+  border: 1px solid rgba(255,255,255,.13);
+  text-align: left;
+}
+
+.pg-chat.pg-chat .markdown-body th {
+  background: rgba(255,255,255,.07);
+  color: #f2fafc;
+  font-weight: 600;
+}
+
+.pg-chat.pg-chat .markdown-body img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}

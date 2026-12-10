@@ -50,14 +50,28 @@ export async function streamRepositoryAnswer(
   let buffer = '';
   let eventName = 'message';
   let dataLines: string[] = [];
+  const dataFieldValue = (line: string) => {
+    const value = line.slice(5);
+    // SSE permits one framing space after the colon; preserve all answer whitespace after it.
+    return value.startsWith(' ') ? value.slice(1) : value;
+  };
   const dispatch = () => {
+    // Multiple data fields in one event represent one value separated by literal newlines.
     const data = dataLines.join('\n');
     if (!data) {
       eventName = 'message';
       dataLines = [];
       return;
     }
-    if (eventName === 'token' || eventName === 'message') onToken(data);
+    if (eventName === 'token') {
+      try {
+        const payload = JSON.parse(data) as { text?: unknown };
+        if (typeof payload.text !== 'string') throw new Error('Missing token text');
+        onToken(payload.text);
+      } catch {
+        throw new ApiError('The server returned an invalid answer chunk.', 502, data);
+      }
+    } else if (eventName === 'message') onToken(data);
     else if (eventName === 'sources') {
       try { onSources(JSON.parse(data) as ChatSource[]); }
       catch { throw new ApiError('The server returned invalid citation data.', 502, data); }
@@ -77,13 +91,13 @@ export async function streamRepositoryAnswer(
       for (const line of lines) {
         if (!line) dispatch();
         else if (line.startsWith('event:')) eventName = line.slice(6).trim();
-        else if (line.startsWith('data:')) dataLines.push(line.slice(5).replace(/^ /, ''));
+        else if (line.startsWith('data:')) dataLines.push(dataFieldValue(line));
       }
       if (done) break;
     }
     if (buffer) {
       if (buffer.startsWith('event:')) eventName = buffer.slice(6).trim();
-      else if (buffer.startsWith('data:')) dataLines.push(buffer.slice(5).replace(/^ /, ''));
+      else if (buffer.startsWith('data:')) dataLines.push(dataFieldValue(buffer));
     }
     dispatch();
   } finally {
