@@ -3,6 +3,7 @@ import { getErrorMessage } from '../services/api';
 import {
   getRepositories,
   getRepositoryStatus,
+  addPublicRepository as addPublicRepositoryRequest,
   startRepositoryIndexing,
   syncRepositories,
   toRepositoryView,
@@ -14,6 +15,7 @@ export function useRepositoriesData() {
   const [repos, setRepos] = useState<RepositoryView[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [addingPublic, setAddingPublic] = useState(false);
   const [synced, setSynced] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const repositoryRequestId = useRef(0);
@@ -112,5 +114,24 @@ export function useRepositoriesData() {
     }
   }, []);
 
-  return { repos, loading, syncing, synced, error, refresh, sync, startIndexing };
+  const addPublic = useCallback(async (url: string) => {
+    if (addingPublic) return false;
+    setAddingPublic(true);
+    setError(null);
+    try {
+      const added = toRepositoryView(await addPublicRepositoryRequest(url));
+      setRepos((current) => {
+        const next = [...current.filter((repo) => repo.id !== added.id), added];
+        return next.sort((left, right) => left.fullName.localeCompare(right.fullName));
+      });
+      return true;
+    } catch (reason) {
+      setError(getErrorMessage(reason, 'Could not add this public repository.'));
+      return false;
+    } finally {
+      setAddingPublic(false);
+    }
+  }, [addingPublic]);
+
+  return { repos, loading, syncing, addingPublic, synced, error, refresh, sync, startIndexing, addPublic };
 }

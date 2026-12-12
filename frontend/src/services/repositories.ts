@@ -123,6 +123,13 @@ export function syncRepositories(): Promise<RepositoryResponse[]> {
   return apiRequest<RepositoryResponse[]>('/api/repos/syncRepo', { method: 'POST' });
 }
 
+export function addPublicRepository(url: string): Promise<RepositoryResponse> {
+  return apiRequest<RepositoryResponse>('/api/repos/public', {
+    method: 'POST',
+    body: JSON.stringify({ url }),
+  });
+}
+
 export function getRepository(id: string): Promise<RepositoryResponse> {
   return apiRequest<RepositoryResponse>(`/api/repos/${encodeURIComponent(id)}/repo`);
 }

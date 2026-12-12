@@ -43,6 +43,10 @@ public class Repository {
     @Column(name = "is_private", nullable = false)
     private boolean isPrivate;
 
+    @Column(name = "external_public", nullable = false, columnDefinition = "boolean default false")
+    @Builder.Default
+    private boolean externalPublic = false;
+
     @Column(name = "default_branch", nullable = false, length = 150)
     private String defaultBranch;
 

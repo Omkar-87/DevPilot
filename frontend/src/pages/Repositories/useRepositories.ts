@@ -1,4 +1,4 @@
-import { useMemo, useState, type ChangeEvent } from 'react';
+import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useRepositoriesData } from '../../hooks/useRepositoriesData';
 import type { RepositoryView, RepositoryUiStatus } from '../../services/repositories';
 
@@ -45,8 +45,9 @@ function look(repo: RepositoryView) {
 }
 
 export function useRepositories() {
-  const { repos, loading, syncing, synced, error, sync, startIndexing } = useRepositoriesData();
+  const { repos, loading, syncing, addingPublic, synced, error, sync, startIndexing, addPublic } = useRepositoriesData();
   const [q, setQ] = useState('');
+  const [publicUrl, setPublicUrl] = useState('');
   const [vis, setVis] = useState('All');
   const [st, setSt] = useState('All');
 
@@ -74,6 +75,13 @@ export function useRepositories() {
     };
   });
 
+  const onAddPublic = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void addPublic(publicUrl).then((added) => {
+      if (added) setPublicUrl('');
+    });
+  };
+
   const segmentOptions = (options: string[], current: string, setCurrent: (value: string) => void, count?: (value: string) => number) =>
     options.map((label) => {
       const selected = label === current;
@@ -85,7 +93,7 @@ export function useRepositories() {
     });
 
   return {
-    q, cards, loading, error, syncing,
+    q, cards, loading, error, syncing, addingPublic, publicUrl,
     visOpts: segmentOptions(['All', 'Public', 'Private'], vis, setVis),
     stOpts: segmentOptions(['All', 'Ready', 'Indexing', 'Pending', 'Failed'], st, setSt, (label) =>
       label === 'All' ? repos.length : repos.filter((repo) => repo.status === (label === 'Pending' ? 'new' : label.toLowerCase())).length),
@@ -94,6 +102,10 @@ export function useRepositories() {
     syncLabel: syncing ? 'Syncing…' : synced ? 'Synced' : 'Sync',
     syncAnim: syncing ? `animation:${P}spin .9s linear infinite` : '',
     onQuery: (event: ChangeEvent<HTMLInputElement>) => setQ(event.target.value),
+    onPublicUrl: (event: ChangeEvent<HTMLInputElement>) => setPublicUrl(event.target.value),
+    onAddPublic,
+    canAddPublic: !!publicUrl.trim() && !addingPublic,
+    addPublicLabel: addingPublic ? 'Adding and indexing…' : 'Add and index',
     onClear: () => { setQ(''); setVis('All'); setSt('All'); },
     onSync: () => { void sync(); },
   };

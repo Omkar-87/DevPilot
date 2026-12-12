@@ -4,6 +4,7 @@ import com.DevPilot.DTO.IndexStatusReponse;
 import com.DevPilot.DTO.RepositoryResponse;
 import com.DevPilot.Entity.Repository;
 import com.DevPilot.Entity.User;
+import com.DevPilot.Exceptions.BadRequestException;
 import com.DevPilot.Exceptions.NotFoundException;
 import com.DevPilot.Repository.RepoRepository;
 import jakarta.transaction.Transactional;
@@ -11,7 +12,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClientResponseException;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.*;
 
 @Service
@@ -29,7 +33,6 @@ public class RepoService {
         User user=userService.requiredById(userId);
         String token=userService.decryptAccessToken(user);
         List<Map<String,Object>>allRepo=gitHubApiClient.listUserRepos(token);
-        List<Repository>saved=new ArrayList<>();
         Set<Long> remoteRepoIds = new HashSet<>();
         for(Map<String,Object>remote:allRepo)
         {
@@ -58,17 +61,18 @@ public class RepoService {
             repo.setName(name);
             repo.setFullName(fullName);
             repo.setPrivate(isPrivate);
+            repo.setExternalPublic(false);
             repo.setDefaultBranch(defaultBranch);
             repo.setLanguage(language);
             repo.setHtmlUrl(htmlUrl);
             repo.setDescription(description);
-            saved.add(repoRepository.save(repo));
+            repoRepository.save(repo);
         }
 
         // The API response is fully paginated before reconciliation, so repositories
         // missing from this successful response are no longer accessible to this user.
         List<Repository> staleRepos = repoRepository.findByUserIdOrderByFullNameAsc(userId).stream()
-                .filter(repo -> !remoteRepoIds.contains(repo.getGhRepoId()))
+                .filter(repo -> !repo.isExternalPublic() && !remoteRepoIds.contains(repo.getGhRepoId()))
                 .toList();
         for (Repository staleRepo : staleRepos) {
             deleteVectorsForRepository(staleRepo.getId());
@@ -76,8 +80,7 @@ public class RepoService {
             repoRepository.delete(staleRepo);
         }
 
-        return saved.stream()
-                .sorted(Comparator.comparing(Repository::getFullName, String.CASE_INSENSITIVE_ORDER))
+        return repoRepository.findByUserIdOrderByFullNameAsc(userId).stream()
                 .map(this::toResponse)
                 .toList();
 
@@ -109,6 +112,106 @@ public class RepoService {
                 progress.filesProcessed()
         );
     }
+
+    @Transactional
+    public Repository addPublicRepository(UUID userId, String repositoryUrl) {
+        GitHubCoordinates coordinates = parsePublicRepositoryUrl(repositoryUrl);
+        User user = userService.requiredById(userId);
+        String token = userService.decryptAccessToken(user);
+        Map<String, Object> remote;
+        try {
+            remote = gitHubApiClient.getRepository(token, coordinates.owner(), coordinates.name());
+        } catch (RestClientResponseException exception) {
+            if (exception.getStatusCode().value() == 404) {
+                throw new BadRequestException("That GitHub repository was not found or is not publicly accessible.");
+            }
+            throw exception;
+        }
+        if (remote == null) {
+            throw new IllegalStateException("GitHub returned an empty repository response.");
+        }
+        if (Boolean.TRUE.equals(remote.get("private"))) {
+            throw new BadRequestException("That repository is private. Enter a public GitHub repository URL.");
+        }
+        if (!Boolean.FALSE.equals(remote.get("private"))) {
+            throw new IllegalStateException("GitHub repository response is missing its visibility.");
+        }
+
+        Object idValue = remote.get("id");
+        if (!(idValue instanceof Number repositoryId)) {
+            throw new IllegalStateException("GitHub repository response is missing its numeric id.");
+        }
+        String fullName = requiredString(remote, "full_name");
+        String name = requiredString(remote, "name");
+        String owner = extractOwnerLogin(remote, fullName, coordinates.owner());
+        String defaultBranch = remote.get("default_branch") instanceof String branch && !branch.isBlank()
+                ? branch : "main";
+        String htmlUrl = remote.get("html_url") instanceof String url && !url.isBlank()
+                ? url : "https://github.com/" + fullName;
+        String language = remote.get("language") instanceof String value ? value : null;
+        String description = remote.get("description") instanceof String value ? value : null;
+
+        Optional<Repository> existing = repoRepository.findByUserIdAndGhRepoId(userId, repositoryId.longValue());
+        Repository repo = existing.orElseGet(Repository::new);
+        repo.setUserId(userId);
+        repo.setGhRepoId(repositoryId.longValue());
+        repo.setOwner(owner);
+        repo.setName(name);
+        repo.setFullName(fullName);
+        repo.setPrivate(false);
+        repo.setDefaultBranch(defaultBranch);
+        repo.setLanguage(language);
+        repo.setHtmlUrl(htmlUrl);
+        repo.setDescription(description);
+        if (existing.isEmpty()) {
+            repo.setExternalPublic(true);
+        }
+        return repoRepository.save(repo);
+    }
+
+    private String requiredString(Map<String, Object> response, String key) {
+        Object value = response.get(key);
+        if (!(value instanceof String text) || text.isBlank()) {
+            throw new IllegalStateException("GitHub repository response is missing " + key + ".");
+        }
+        return text;
+    }
+
+    private GitHubCoordinates parsePublicRepositoryUrl(String value) {
+        if (value == null || value.isBlank()) {
+            throw new BadRequestException("Enter a public GitHub repository URL.");
+        }
+        try {
+            URI uri = new URI(value.trim());
+            String host = uri.getHost();
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || host == null ||
+                    !(host.equalsIgnoreCase("github.com") || host.equalsIgnoreCase("www.github.com")) ||
+                    uri.getRawUserInfo() != null || (uri.getPort() != -1 && uri.getPort() != 443)) {
+                throw new BadRequestException("Enter a GitHub URL like https://github.com/owner/repository.");
+            }
+
+            String path = uri.getPath();
+            while (path != null && path.startsWith("/")) path = path.substring(1);
+            while (path != null && path.endsWith("/")) path = path.substring(0, path.length() - 1);
+            String[] segments = path == null ? new String[0] : path.split("/", -1);
+            if (segments.length != 2 || !segments[0].matches("[A-Za-z0-9-]+")) {
+                throw new BadRequestException("Enter a GitHub repository URL like https://github.com/owner/repository.");
+            }
+
+            String repoName = segments[1];
+            if (repoName.toLowerCase(Locale.ROOT).endsWith(".git")) {
+                repoName = repoName.substring(0, repoName.length() - 4);
+            }
+            if (repoName.isBlank() || !repoName.matches("[A-Za-z0-9_.-]+")) {
+                throw new BadRequestException("Enter a valid GitHub repository URL.");
+            }
+            return new GitHubCoordinates(segments[0], repoName);
+        } catch (URISyntaxException exception) {
+            throw new BadRequestException("Enter a valid GitHub repository URL.");
+        }
+    }
+
+    private record GitHubCoordinates(String owner, String name) {}
     @SuppressWarnings("unchecked")
     private String extractOwnerLogin(Map<String, Object> remote, String fullName, String fallback) {
         Object ownerObj = remote.get("owner");

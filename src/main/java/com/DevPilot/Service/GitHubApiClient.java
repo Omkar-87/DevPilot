@@ -66,6 +66,13 @@ public class GitHubApiClient {
         return allRepos;
     }
 
+    public Map<String, Object> getRepository(String accessToken, String owner, String repo) {
+        return githubLimiter.executeWithRateLimitRetry(() -> client(accessToken).get()
+                .uri("/repos/{owner}/{repo}", owner, repo)
+                .retrieve()
+                .body(MAP));
+    }
+
     public Map<String, Object> getRepoTree(String accessToken, String owner, String repo, String ref) {
         Map<String, Object> commit = githubLimiter.executeWithRateLimitRetry(() -> client(accessToken).get()
                 .uri("/repos/{owner}/{repo}/git/commits/{sha}", owner, repo, ref)

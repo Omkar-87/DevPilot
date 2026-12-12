@@ -75,6 +75,28 @@ export default function Repositories() {
                 <path d="M20 11a8 8 0 0 0-14.5-3.5L4 9M4 4v5h5M4 13a8 8 0 0 0 14.5 3.5L20 15M20 20v-5h-5" />
               </svg>{v.syncLabel}</button>
           </section>
+          <section className="public-repo-panel" aria-labelledby="public-repo-heading">
+            <div className="public-repo-copy">
+              <h2 id="public-repo-heading">Add a public repository</h2>
+              <p>Paste a GitHub URL to add and index it with your existing sign-in.</p>
+            </div>
+            <form className="public-repo-form" onSubmit={v.onAddPublic}>
+              <label className="public-repo-input-label" htmlFor="public-repository-url">GitHub repository URL</label>
+              <input
+                id="public-repository-url"
+                className="public-repo-input"
+                type="url"
+                value={v.publicUrl}
+                onChange={v.onPublicUrl}
+                placeholder="https://github.com/owner/repository"
+                autoComplete="url"
+                required
+              />
+              <button type="submit" className="btn public-repo-submit" disabled={!v.canAddPublic}>
+                {v.addPublicLabel}
+              </button>
+            </form>
+          </section>
           {v.loading && <div className="card" role="status" style={{ padding: 20, marginBottom: 16 }}>Loading repositories…</div>}
           {v.error && <div className="card" role="alert" style={{ padding: 20, marginBottom: 16 }}>{v.error}</div>}
           <section className="u20">
