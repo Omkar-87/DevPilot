@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/login", "destination": "/index.html" },
+    { "source": "/auth/callback", "destination": "/index.html" },
+    { "source": "/overview", "destination": "/index.html" },
+    { "source": "/repositories", "destination": "/index.html" },
+    { "source": "/repositories/:id", "destination": "/index.html" },
+    { "source": "/repositories/:id/chat", "destination": "/index.html" },
+    { "source": "/settings", "destination": "/index.html" }
+  ]
+}
